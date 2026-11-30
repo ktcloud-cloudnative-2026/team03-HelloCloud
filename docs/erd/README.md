@@ -24,7 +24,7 @@
 
 - MySQL은 Mermaid 그림으로, MongoDB는 문서 구조 예시로 씁니다. GitHub에서 바로 그림으로 보입니다
 - 원본은 노션의 서비스별 ERD · API 페이지입니다. 바꿀 때는 노션과 이 폴더를 함께 고칩니다
-- 테이블 변경 방법과 시드 데이터는 담당자가 구현하면서 정하고 이유를 PR에 적습니다
+- 테이블 변경 방법은 담당자가 구현하면서 정하고 이유를 PR에 적습니다. 샘플 데이터는 아래 "샘플 데이터 (dev)"를 씁니다
 
 ## 데이터 규칙
 
@@ -54,3 +54,45 @@
 | 생성 · 수정 시각 | `createdAt`, `updatedAt` | |
 
 항목이 늘어나 계속 커지는 목록은 문서 안에 넣지 않습니다. 문서 하나의 크기 제한이 16MB이기 때문입니다.
+
+## 샘플 데이터 (dev)
+
+화면 시연과 확인에 쓸 데이터를 실제 API로 만듭니다(#269). DB에 직접 넣지 않으므로 서비스 규칙(소속 확인, 파일 업로드 순서)을 그대로 거치고,
+Keycloak 계정 · 서비스별 DB를 따로 맞출 필요가 없습니다. 파일은 [deploy/seed/](../../deploy/seed/)에 있고, 부하 테스트처럼 `loadtest`
+namespace에서 k6 Job으로 한 번 돌고 지웁니다.
+
+| 만드는 것 | 기본 수 | 내용 |
+|---|---|---|
+| 조직 | 20 | 이름이 `[seed] `로 시작. OWNER 계정이 만들고 MEMBER 계정을 초대 링크로 합류시킴 |
+| 채널 | 100 (조직마다 5) | 일반 · 공지 · 회의록 · 질문 · 잡담 |
+| 메시지 | 500 (채널마다 5) | 두 계정이 번갈아 보냄. 채널 첫 메시지에 파일 첨부와 확인 요청, 조직마다 고정 메시지 1개 |
+| 파일 | 100 (조직마다 5) | 미리보기가 되는 PNG · PDF와 텍스트 파일(각 1KB 안쪽) |
+
+- 계정은 권한 측정(#173)의 `k6-access-owner-credentials`(OWNER) · `k6-access-member-credentials`(MEMBER) Secret을 그대로 씁니다.
+  부하 테스트 계정은 조직 목록이 길어지면 측정 조건이 바뀌어 쓰지 않습니다
+- 다시 돌려도 쌓이지 않게, `[seed] ` 조직이 이미 있으면 만들지 않고 멈춥니다. 다시 만들려면 정리부터 합니다
+- 수는 `run.env`의 `ORGS` · `CHANNELS` · `MESSAGES` · `FILES`로 바꿉니다
+
+실행 (dev cp):
+
+```bash
+mkdir -p /tmp/seed && cd /tmp/seed
+for f in kustomization.yaml job.yaml seed.js run.env; do
+  curl -fsSLO "https://raw.githubusercontent.com/ktcloud-cloudnative-2026/team03-HelloCloud/main/deploy/seed/$f"
+done
+kubectl -n loadtest get secret k6-access-owner-credentials k6-access-member-credentials   # 이름만 확인
+kubectl apply -k .
+kubectl -n loadtest logs -f job/k6-seed     # 마지막 줄 "만든 것: {...}"이 서비스별 생성 수
+kubectl delete -k .                         # Job과 설정만 지운다. 데이터는 남는다
+```
+
+정리 (만든 데이터 지우기):
+
+```bash
+cd /tmp/seed && printf 'MODE=cleanup\n' > run.env
+kubectl apply -k . && kubectl -n loadtest logs -f job/k6-seed   # "지운 것: {...}"
+kubectl delete -k . && cd / && rm -rf /tmp/seed
+```
+
+정리는 `[seed] ` 조직의 파일을 지운 뒤(SeaweedFS 공간도 비움) 조직을 지웁니다. **포기하는 점:** chat에는 채널 · 메시지를 지우는
+API가 없어 MongoDB에 남습니다. 조직이 지워져 아무도 열 수 없고(user API 4절과 같음), 500건 수준이라 공간 문제는 없습니다.
