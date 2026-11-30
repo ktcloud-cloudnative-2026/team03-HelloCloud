@@ -101,8 +101,10 @@ Problem Details(`application/problem+json`) 형식을 쓰고, 화면에서 오�
 `GET /api/chat/channels/{id}/messages?after=120&limit=50`
 
 ```json
-{ "items": [], "hasMore": false }
+[{ "id": "6721f0a3", "seq": 121, "text": "..." }]
 ```
+
+응답은 메시지 배열(번호 순)입니다. 받은 개수가 `limit`보다 적으면 마지막 페이지이고, 아니면 마지막 메시지의 `seq`를 `after`로 다시 부릅니다(웹 `fetchAfter`).
 
 ### 실시간 전달
 
