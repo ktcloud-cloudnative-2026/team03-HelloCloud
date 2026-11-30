@@ -334,7 +334,7 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('상태 200', () => pm.response.to.have.status(200));",
-                  "// 지금 chat은 배열을 돌려준다. API 문서의 { items, hasMore } 모양으로 바뀌어도 통과하게 둘 다 받는다",
+                  "// chat은 배열을 돌려준다(API 문서). 목록 형식({ items })으로 바뀌어도 통과하게 둘 다 받는다",
                   "const body = pm.response.json();",
                   "const list = Array.isArray(body) ? body : body.items;",
                   "pm.test('보낸 메시지가 보임', () => pm.expect(list.map((m) => String(m.id))).to.include(pm.collectionVariables.get('messageId')));"
