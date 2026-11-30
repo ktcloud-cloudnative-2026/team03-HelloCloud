@@ -1,0 +1,61 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: k6-seed
+  namespace: loadtest
+spec:
+  # 실패해도 다시 돌지 않는다. 다시 돌면 절반만 만든 조직 옆에 새 조직이 생긴다
+  backoffLimit: 0
+  activeDeadlineSeconds: 1500
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: k6-seed
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: k6
+          image: grafana/k6:2.4.0
+          args:
+            - run
+            - /scripts/seed.js
+          envFrom:
+            - configMapRef:
+                name: k6-seed-run
+          # 권한 측정(#173)에서 쓰는 계정을 그대로 쓴다. 부하 테스트 계정(k6-loadtest-credentials)은
+          # 조직 목록이 길어지면 /api/orgs 응답이 커져 측정 조건이 바뀌므로 쓰지 않는다
+          env:
+            - name: OWNER_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: k6-access-owner-credentials
+                  key: username
+            - name: OWNER_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: k6-access-owner-credentials
+                  key: password
+            - name: MEMBER_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: k6-access-member-credentials
+                  key: username
+            - name: MEMBER_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: k6-access-member-credentials
+                  key: password
+          resources:
+            requests:
+              cpu: 100m
+              memory: 64Mi
+            limits:
+              memory: 256Mi
+          volumeMounts:
+            - name: script
+              mountPath: /scripts
+              readOnly: true
+      volumes:
+        - name: script
+          configMap:
+            name: k6-seed-script
