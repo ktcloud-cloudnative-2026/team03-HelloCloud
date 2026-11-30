@@ -35,6 +35,8 @@
     도구(부하 테스트 k6 Job)도 예외다. 파일은 `deploy/loadtest/`, 실행 · 삭제
     절차는 `docs/observability.md`에 두고, 끝나면 지운다. dev 샘플 데이터를
     만드는 k6 Job도 같다(파일 `deploy/seed/`, 절차 `docs/erd/README.md`).
+    통합 테스트 newman Job도 같다(파일 `deploy/integration/`, 절차
+    `docs/api/README.md`).
 *   PR 확인 방법: `helm template` 또는 `argocd app diff` 결과. 머지하면 바로
     배포된다.
 

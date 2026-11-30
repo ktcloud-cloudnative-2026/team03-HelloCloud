@@ -128,3 +128,34 @@ Problem Details(`application/problem+json`) 형식을 쓰고, 화면에서 오�
 | 소속 확인 제한 시간 | 1초, 다시 시도 안 함. 실패하면 503 | 일반 API 응답 목표가 0.5초이므로 오래 기다리지 않습니다 |
 
 제한 시간은 시작값입니다. 실제로 재 보고 고칩니다. file은 1초로 맞췄고, chat 코드(`membership.service.ts`)는 아직 3초라 1초로 맞춰야 합니다.
+
+## 통합 테스트 (Postman · newman, #270)
+
+서비스 세 개를 실제로 이어 붙인 핵심 흐름을 Postman 컬렉션 하나로 확인합니다. 파일은 [deploy/integration/](../../deploy/integration/)에 있습니다.
+
+| 순서 | 확인하는 것 | 요구사항 |
+|---|---|---|
+| 1. 로그인 | OWNER · MEMBER 토큰, MEMBER 프로필 | US-01 |
+| 2. 조직 · 초대 | 조직 만들기(OWNER), 초대 링크 → 수락(MEMBER), 같은 링크 재사용은 409, 멤버 2명 | US-02, US-03, US-05 |
+| 3. 채팅 | 채널 만들기, OWNER가 보낸 메시지를 MEMBER가 조회 | US-06, US-07 |
+| 4. 파일 | 업로드 시작 → 저장소에 올리기 → 완료, MEMBER가 목록 · 다운로드, 내려받은 내용이 원본과 같음 | US-12 |
+| 5. 권한 회수 | MEMBER를 내보내고 4초 뒤 user · file · chat 요청이 모두 403 | US-04 |
+| 6. 정리 | 파일 · 조직 삭제(조직 이름은 `[it] `로 시작) | |
+
+- Postman 앱에서는 컬렉션과 `dev.postman_environment.json.example`을 불러와 환경 값(계정 이메일 · 비밀번호)을 채워 씁니다. 채운 파일은 커밋하지 않습니다
+- dev 주소(10.10.24.101)는 내부망이라, 팀 공용 실행은 클러스터 안에서 newman(Postman 명령줄 실행기) Job으로 합니다. 계정은 시드(#269) · 권한 측정(#173)과 같은 `k6-access-owner-credentials` · `k6-access-member-credentials` Secret을 씁니다
+- 중간에 실패하면 `[it] ` 조직이 남습니다. Postman이나 웹에서 OWNER 계정으로 지웁니다
+- 11/30 dev 실행 결과: 요청 26건 · 검증 32건 모두 통과, 5.1초(평균 응답 22ms). 만든 조직(id 32)은 정리 단계에서 지워짐
+
+실행 (dev cp):
+
+```bash
+mkdir -p /tmp/newman && cd /tmp/newman
+for f in kustomization.yaml job.yaml ideaconnection.postman_collection.json; do
+  curl -fsSLO "https://raw.githubusercontent.com/ktcloud-cloudnative-2026/team03-HelloCloud/main/deploy/integration/$f"
+done
+kubectl apply -k .
+kubectl -n loadtest logs -f job/newman-integration   # 끝의 표: requests · assertions의 failed가 0이면 통과
+kubectl delete -k . && cd / && rm -rf /tmp/newman
+```
+
