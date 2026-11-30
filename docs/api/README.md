@@ -145,6 +145,7 @@ Problem Details(`application/problem+json`) 형식을 쓰고, 화면에서 오�
 - Postman 앱에서는 컬렉션과 `dev.postman_environment.json.example`을 불러와 환경 값(계정 이메일 · 비밀번호)을 채워 씁니다. 채운 파일은 커밋하지 않습니다
 - dev 주소(10.10.24.101)는 내부망이라, 팀 공용 실행은 클러스터 안에서 newman(Postman 명령줄 실행기) Job으로 합니다. 계정은 시드(#269) · 권한 측정(#173)과 같은 `k6-access-owner-credentials` · `k6-access-member-credentials` Secret을 씁니다
 - 중간에 실패하면 `[it] ` 조직이 남습니다. Postman이나 웹에서 OWNER 계정으로 지웁니다
+- 11/30 dev 실행 결과: 요청 26건 · 검증 32건 모두 통과, 5.1초(평균 응답 22ms). 만든 조직(id 32)은 정리 단계에서 지워짐
 
 실행 (dev cp):
 
