@@ -1,13 +1,96 @@
 # team03-HelloCloud — ideaconnection
 
-> 이 저장소가 프로젝트의 원본입니다. 기획 · 설계 문서, 코드, 배포 파일, 결정 기록을 모두 여기에 둡니다.
->
-> `docs/`의 문서와 규칙은 시작용 예시입니다. 팀에 맞게 고치거나 지우고, 필요한 문서는 새로 만들어도 됩니다.
+kt cloud TECH UP 클라우드네이티브 프로젝트 **PROJECT 4(MSA · 보안 확장)** 팀의 저장소입니다. 기획 · 설계 문서, 코드, 배포 파일, 측정 결과를 모두 여기에 둡니다.
 
 ## 한 줄 소개
 대화와 파일 공유를 조직 하나로 묶은 협업 툴
 
+- 조직을 만들고 초대 링크로 팀원을 들이며, 조직 안에서만 채팅 · 파일을 나눕니다
+- 멤버가 나가면 다음 요청부터 바로 접근이 막히고 실시간 연결도 끊깁니다
+- prod: <https://ideaconnection.jpexstudio.com> (이메일 또는 Google 계정으로 가입)
+
 심화 프로젝트에서는 할 일, 일정, 화상 회의, 문서 공동 편집까지 넓힙니다([심화 프로젝트 기획서](docs/advanced/plan.md)).
+
+## 팀
+
+| 이름 | 주로 맡은 일 |
+|---|---|
+| 김준형 (팀장) | user 백엔드(로그인 · 조직 · 초대 · 권한 회수), 채팅 화면, 시연 · 문서 |
+| 김기선 | GitHub Actions CI, MongoDB · Redis, 모니터링, 권한 · 차단 측정 |
+| 주연후 | Argo CD · 공통 Helm 차트, 파일 화면, prod 배포, 장애 시험 |
+| 박건률 | Envoy Gateway · Keycloak, file 백엔드 · SeaweedFS, Istio, 측정 결과 정리 |
+| 정호윤 | 웹 기본 틀, chat 실시간 전달, Alertmanager → Discord, 채팅 전달 측정 |
+
+주차별 분담은 [기획서 7절](docs/plan.md#7-역할-분담)에 있습니다.
+
+## 구성
+
+```mermaid
+flowchart LR
+  user([브라우저]) --> gw[Envoy Gateway]
+  gw --> web[web · React]
+  gw --> kc[Keycloak]
+  kc -->|외부 로그인| gg([Google OAuth])
+  gw --> us[user · Spring]
+  gw --> fs[file · Spring]
+  gw --> cs[chat · NestJS]
+  fs & cs -->|소속 확인| us
+  us & fs --> my[(MySQL)]
+  cs --> mg[(MongoDB)]
+  us & cs --> rd[(Redis)]
+  gw --> sw[(SeaweedFS)]
+  fs --> sw
+```
+
+| 영역 | 사용 기술 |
+|---|---|
+| 서비스 | user · file: Spring Boot 4.1(Java 17) · chat: NestJS(Node 24) · web: React 19 |
+| 데이터 | MySQL 8.4 · MongoDB 8.0 · Redis(실시간 전달) · SeaweedFS(파일), DB는 클러스터 밖 DB 전용 VM |
+| 인증 | Keycloak + Google OAuth, 서비스마다 토큰 검증 · 조직 소속 확인 |
+| 플랫폼 | Kubernetes(kubeadm) dev · prod, Envoy Gateway, Istio(dev) |
+| CI/CD | GitHub Actions(테스트 · Trivy · 이미지 빌드) → GHCR → Argo CD(GitOps) |
+| 관측 | Prometheus · Grafana · Loki · Alertmanager → Discord |
+
+자세한 구성은 [아키텍처](docs/architecture.md)와 [기술 스택](docs/tech-stack.md)에 있습니다.
+
+## 주요 결과
+
+| 항목 | 결과 | 근거 |
+|---|---|---|
+| 권한 회수 (기준 5초) | 탈퇴 뒤 첫 403까지 최대 43ms, WebSocket 닫힘 1ms | [권한 측정](docs/observability.md#권한-측정-dev-173) |
+| 조직 간 접근 차단 | 양방향 18건 모두 403 | [권한 측정](docs/observability.md#권한-측정-dev-173) |
+| 다른 파드 사용자에게 채팅 전달 (기준 1초) | 100건 모두 1초 안, p95 3ms, 누락 · 중복 0건 | [채팅 측정](docs/observability.md#채팅-실시간-전달-측정-dev-240) |
+| 읽기 API 부하 (200명) | 병목(user) 찾고 HPA · CPU requests · 파드 분산으로 p95 114 → 94ms, 처리량 약 1,980 → 2,100/초, 에러율 0.0003% | [부하 테스트 · 최적화 보고서](docs/observability.md#6-부하-테스트-dev-146) |
+| Istio 사이드카 비용 | p95 94 → 256ms, 처리량 약 6% 감소, 사이드카 CPU 약 1.56코어 → prod는 미도입 | [부하 테스트](docs/observability.md#결과) |
+| 레플리카 간 분산 | user 파드 3개 33:34:33 | [레플리카 분산](docs/observability.md#레플리카-간-요청-분산-dev-268) |
+| prod 장애 시험 | 파드 하나씩 삭제해도 기능 유지, Redis 중지 중 메시지 보존 | [장애 검증](docs/observability.md#7-s5-prod-장애-검증-결과-241) |
+| 이미지 크기 | 멀티스테이지로 53~83% 줄이고 모두 root가 아닌 사용자로 실행 | [services README](services/README.md#이미지-크기와-실행-사용자-267) |
+
+성공 기준 전체 판정은 [성공 기준 결과 요약](docs/observability.md#성공-기준-결과-요약-242)에 있습니다.
+
+## 결과물 위치
+
+| 결과물 | 위치 |
+|---|---|
+| 서비스 코드 · Dockerfile | [services/](services/) (서비스마다 README에 실행 방법) |
+| CI 파이프라인 | [.github/workflows/ci.yaml](.github/workflows/ci.yaml), [실행 기록](https://github.com/ktcloud-cloudnative-2026/team03-HelloCloud/actions) |
+| 쿠버네티스 매니페스트 · Helm 차트 · Argo CD 앱 | [deploy/charts](deploy/charts), [deploy/values](deploy/values), [deploy/argocd](deploy/argocd) |
+| 시드 스크립트 | [deploy/seed](deploy/seed) |
+| 부하 테스트 (k6) | [deploy/loadtest](deploy/loadtest) |
+| 통합 테스트 (Postman · newman) | [deploy/integration](deploy/integration) |
+| 배포 · 롤백 절차 | [deploy/README.md](deploy/README.md) (롤백은 이미지 태그 변경을 `git revert`하는 PR) |
+| 장애 대응 절차 | [런북](docs/runbook.md) |
+
+## 로컬 실행
+
+공통 구성 요소(MySQL, Keycloak)는 `services/compose.yaml`로 띄우고, 서비스와 web은 호스트에서 실행합니다.
+
+```bash
+cd services
+docker compose up -d
+```
+
+서비스별로 더 필요한 것과 실행 명령은 [services/README.md](services/README.md)와 각 서비스 README에 있습니다.
 
 ## 문서
 
@@ -31,23 +114,6 @@
 | | [GitHub 사용 가이드](docs/github-guide.md) | clone · 브랜치 · PR · 리뷰 |
 | 운영 | [런북](docs/runbook.md) | 장애별 확인 명령 · 조치 |
 | | [결정 기록](docs/adr/) | 무엇을 왜 골랐나 |
-
-## 외부 도구로 작성하기
-
-문서는 이 저장소에 직접 써도 되고, 더 편한 도구로 써도 됩니다. 외부 도구로 쓰면 해당 `docs/` 파일에 링크와 한 줄 요약을 남겨, 이 README에서 모든 문서를 찾을 수 있게 합니다.
-
-| 문서 | 잘 맞는 도구 |
-|---|---|
-| 기획서 · 기술 스택 · 팀 운영 약속 · 회의록 | [Notion](https://www.notion.so), [Google Docs](https://docs.google.com) |
-| 요구사항 · 할 일 | GitHub Projects · Issues, [Notion](https://www.notion.so) 데이터베이스 |
-| 아키텍처 그림 | [draw.io](https://app.diagrams.net), [Excalidraw](https://excalidraw.com), [FigJam](https://www.figma.com/figjam/), [Miro](https://miro.com), [Mermaid](https://mermaid.js.org)(Markdown 안에 바로) |
-| 화면 설계 · 와이어프레임 | [Figma](https://www.figma.com) |
-| API 명세 | [Swagger Editor](https://editor.swagger.io)(OpenAPI 파일), [Postman](https://www.postman.com) |
-| ERD | [dbdiagram.io](https://dbdiagram.io), [ERDCloud](https://www.erdcloud.com) |
-
-- 저장소가 공개이므로 외부 문서는 "링크가 있는 사람 보기"로 공유합니다. 비밀값은 외부 문서에도 쓰지 않습니다
-- 그림은 링크와 함께 PNG 한 장을 `docs/`에 같이 올려 두면 도구가 없어도 볼 수 있습니다
-- API 명세는 코드와 함께 바뀌므로 저장소(`docs/api/`)에 둡니다
 
 ## 링크
 
