@@ -1,3 +1,7 @@
 replicaCount: 1
+# 롤백 시연(#266): 4d09b35는 root · 80번 포트로 도는 예전 web(#272 이전)이다.
+# 원상복구 PR에서 아래 두 값과 태그를 함께 되돌린다
+containerPort: 80
+securityContext: null
 image:
   tag: "4d09b35"
