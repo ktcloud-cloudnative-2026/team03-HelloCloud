@@ -609,3 +609,57 @@ US-07의 수용 기준은 재연결 후 놓친 메시지가 순서대로 누락 
 하나만 지정하며 전체 selector 삭제·강제 삭제·노드 drain은 사용하지 않습니다.
 Redis 중지 전 같은 서버의 복구 명령을 준비하고, 예상 밖 영향이 있으면 즉시 재시작합니다.
 실시간 발표 장애 주입은 팀과 별도 결정하며 확인한 결과와 한계만 설명합니다.
+
+## 8. SLI · SLO (심화 S1, #282)
+
+> SLI는 "무엇을 잴지", SLO는 "얼마면 정상인지"입니다. 목표값은 기본 프로젝트 측정값으로 잡은 **초안**이고,
+> 심화 S1 기준 성능 측정(호윤) 결과가 나오면 다시 정합니다. S2 경보 정책과 S3 SLO 검증은 이 표를 기준으로 합니다.
+
+### 현황 (2026-12-07, prod)
+
+| 항목 | 상태 |
+|---|---|
+| 직접 만든 경보 | `IdeaConnectionHighErrorRate` 1개 (Discord 연결) |
+| 차트 기본 경보 | 약 30개 묶음. `KubePodCrashLooping` 등이 있지만 Discord로 가지 않음 (`ideaconnection-discord.yaml`의 alertname 조건이 `=`) |
+| 저장된 대시보드 | 차트 기본 대시보드만 있음. 앱 · DB VM 대시보드 없음 → #283 |
+| 지표 보관 | `retention: 3d` (prod Prometheus) |
+
+### SLI · SLO 초안
+
+| 대상 | SLI (무엇을 잴지) | SLO 초안 | 근거 (기본 프로젝트) |
+|---|---|---|---|
+| user · file · chat | 가용성: 5xx가 아닌 요청 비율 | 99.5% 이상 | 부하 200명에서 에러율 최대 0.0013% |
+| user · file | 지연: 응답 시간 p95 | 500ms 이하 | 성공 기준, 측정 94ms |
+| chat | 다른 파드 사용자 메시지 전달 시간 | 1초 이하 | 성공 기준, 측정 p95 3ms |
+| user · file · chat | 권한 회수: 탈퇴 후 첫 403까지 | 5초 이하 | 성공 기준, 측정 최대 43ms |
+| DB VM | MySQL · MongoDB · Redis 연결 상태 | 99.5% 이상 | exporter 4개 수집 중 |
+
+### 계산식 (Prometheus)
+
+가용성과 지연은 [1장](#1-공통-지표-모든-서비스--골든-시그널-지연--트래픽--에러--포화)과 같은 지표를 씁니다.
+
+```promql
+# 가용성: 5xx가 아닌 요청 비율 (서비스별, 최근 1일)
+1 - (
+  sum by (job)(rate(http_server_requests_seconds_count{namespace="ideaconnection-prod", status=~"5..", uri!="/metrics", uri!~"/health.*"}[1d]))
+  /
+  sum by (job)(rate(http_server_requests_seconds_count{namespace="ideaconnection-prod", uri!="/metrics", uri!~"/health.*"}[1d]))
+)
+
+# 지연: p95 (서비스별, 최근 5분)
+histogram_quantile(0.95, sum by (job, le)(rate(http_server_requests_seconds_bucket{namespace="ideaconnection-prod", uri!="/metrics", uri!~"/health.*"}[5m])))
+
+# DB 연결 상태 (1 = 정상, 0 = 연결 실패)
+mysql_up{job="db-vm-mysql"}
+mongodb_up{job="db-vm-mongodb"}
+redis_up{job="db-vm-redis"}
+```
+
+- chat 전달 시간과 권한 회수는 Prometheus 지표가 없어 측정 스크립트(6장 · 2장)로 잽니다.
+
+### 정할 것
+
+- **SLO 기간:** 지표를 3일만 보관해서 30일 SLO는 계산할 수 없습니다. 지금은 최근 1일 · 3일로 보고,
+  보관 기간을 늘릴지(Prometheus PVC 5Gi) 팀과 정합니다.
+- **목표값 확정:** S1 기준 성능 측정 결과를 받은 뒤 확정합니다.
+- **경보 연결:** 지연 · DB 연결 · 에러 버짓 경보는 S2 경보 정책에서 만듭니다.
