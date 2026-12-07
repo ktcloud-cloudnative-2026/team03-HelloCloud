@@ -1,0 +1,18 @@
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: file-service-requires-non-root
+spec:
+  validationActions: [Deny]
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [apps]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [deployments]
+  matchConditions:
+    - name: file-service-dev
+      expression: "object.metadata.namespace == 'ideaconnection-dev' && object.metadata.name.startsWith('file-service')"
+  validations:
+    - expression: "object.spec.template.spec.containers.all(c, c.?securityContext.?runAsNonRoot.orValue(false))"
+      message: "Set runAsNonRoot: true for app containers."
