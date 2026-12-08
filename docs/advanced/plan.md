@@ -169,5 +169,5 @@ gantt
 | 서비스 메시 선정 (NS-01) | #288 | 12/09 |
 | 운영 심화 요구사항 목표치 확정 | #289 | 12/13 |
 | LiveKit prod 연결 방식 | #290 | S1 |
-| 클러스터 자원 · PostgreSQL 위치 · NetworkPolicy 지원 · SonarQube 위치 | #292 | S1 |
+| dev 자원 해결 방향(CPU 예약 줄이기 · Whisper 필요할 때만 · 워커 추가), PostgreSQL을 기존 DB VM에 둘지 | #292 | S1 |
 | 프로필 사진(US-29) 포함 여부, 현직자 피드백 일정 | #293 | S1 |
