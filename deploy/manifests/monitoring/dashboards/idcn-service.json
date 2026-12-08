@@ -97,7 +97,7 @@
       "id": 2,
       "type": "timeseries",
       "title": "에러율 (5xx)",
-      "description": "5xx 응답 비율. SLO 가용성 99.5% = 에러율 0.5% 이하 (골든 시그널: 에러)",
+      "description": "5xx 응답 비율. 5xx가 없으면 0%로 표시(시계열 부재 처리, #285). SLO 가용성 99.5% = 에러율 0.5% 이하 (골든 시그널: 에러)",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -134,7 +134,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum by (job)(rate(http_server_requests_seconds_count{namespace=\"$namespace\", status=~\"5..\", uri!=\"/metrics\", uri!~\"/health.*\"}[5m])) / sum by (job)(rate(http_server_requests_seconds_count{namespace=\"$namespace\", uri!=\"/metrics\", uri!~\"/health.*\"}[5m]))",
+          "expr": "(sum by (job)(rate(http_server_requests_seconds_count{namespace=\"$namespace\", status=~\"5..\", uri!=\"/metrics\", uri!~\"/health.*\"}[5m])) or sum by (job)(rate(http_server_requests_seconds_count{namespace=\"$namespace\", uri!=\"/metrics\", uri!~\"/health.*\"}[5m])) * 0) / sum by (job)(rate(http_server_requests_seconds_count{namespace=\"$namespace\", uri!=\"/metrics\", uri!~\"/health.*\"}[5m]))",
           "legendFormat": "{{job}}"
         }
       ]
