@@ -97,7 +97,7 @@
       "id": 2,
       "type": "timeseries",
       "title": "에러율 (5xx)",
-      "description": "5xx 응답 비율. 5xx가 없으면 0%로 표시(시계열 부재 처리, #285). SLO 가용성 99.5% = 에러율 0.5% 이하 (골든 시그널: 에러)",
+      "description": "5xx 응답 비율. 5xx가 없으면 0%로 표시(시계열 부재 처리, #285). SLO 가용성 99.5% = 에러율 0.5% 이하 (골든 시그널: 에러) 빨간 점선 = 에러율 0.5%(가용성 SLO 99.5%의 반대).",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -113,7 +113,25 @@
           "unit": "percentunit",
           "custom": {
             "lineWidth": 2,
-            "fillOpacity": 10
+            "fillOpacity": 10,
+            "axisSoftMax": 0.05,
+            "thresholdsStyle": {
+              "mode": "dashed"
+            }
+          },
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 0.005
+              }
+            ]
           }
         },
         "overrides": []

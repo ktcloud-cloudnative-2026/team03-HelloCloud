@@ -23,10 +23,10 @@ chat(NestJS) 모두 같은 이름으로 씁니다. Prometheus가 숫자를 가�
 
 | 지표 | 이름(Prometheus) | 대시보드 |
 |---|---|---|
-| 요청 수 | `sum by (job)(rate(http_server_requests_seconds_count{uri!="/metrics", uri!~"/health.*"}[5m]))` | Explore |
-| 에러율 | 위 식에 `status=~"5.."`를 더한 값 ÷ 위 식. 5xx가 없으면 No data | Explore |
-| 응답 시간(p95) | `histogram_quantile(0.95, sum by (job, le)(rate(http_server_requests_seconds_bucket{uri!="/metrics", uri!~"/health.*"}[5m])))` (아래) | Explore |
-| CPU · 메모리 · 재시작 수 | CPU: `sum by (pod)(rate(container_cpu_usage_seconds_total{namespace="ideaconnection-dev", container!=""}[5m]))` (누적값이라 `rate()`로 초당 사용량을 봅니다). 메모리: `container_memory_working_set_bytes`. 재시작: `kube_pod_container_status_restarts_total` | 기본 대시보드 Kubernetes / Compute Resources / Namespace (Pods) |
+| 요청 수 | `sum by (job)(rate(http_server_requests_seconds_count{uri!="/metrics", uri!~"/health.*"}[5m]))` | IdeaConnection 서비스 |
+| 에러율 | 위 식에 `status=~"5.."`를 더한 값 ÷ 위 식. 5xx가 없으면 시계열이 없어 `or (위 식) * 0`으로 0을 채움(8장) | IdeaConnection 서비스 |
+| 응답 시간(p95) | `histogram_quantile(0.95, sum by (job, le)(rate(http_server_requests_seconds_bucket{uri!="/metrics", uri!~"/health.*"}[5m])))` (아래) | IdeaConnection 서비스 |
+| CPU · 메모리 · 재시작 수 | CPU: `sum by (pod)(rate(container_cpu_usage_seconds_total{namespace="ideaconnection-dev", container!=""}[5m]))` (누적값이라 `rate()`로 초당 사용량을 봅니다). 메모리: `container_memory_working_set_bytes`. 재시작: `kube_pod_container_status_restarts_total` | IdeaConnection 서비스 (기본 대시보드 Kubernetes / Compute Resources / Namespace (Pods)도 가능) |
 
 - p95: Spring은 기본으로 응답 시간을 구간별로 세지 않아 `_bucket`이 없습니다. 그래서 user, file의
   `application.yaml`에 `management.metrics.distribution.percentiles-histogram`을 켰습니다(#124).
@@ -621,7 +621,7 @@ Redis 중지 전 같은 서버의 복구 명령을 준비하고, 예상 밖 영�
 |---|---|
 | 직접 만든 경보 | `IdeaConnectionHighErrorRate` 1개 (Discord 연결) |
 | 차트 기본 경보 | 약 30개 묶음. `KubePodCrashLooping` 등이 있지만 Discord로 가지 않음 (`ideaconnection-discord.yaml`의 alertname 조건이 `=`) |
-| 저장된 대시보드 | 차트 기본 대시보드만 있음. 앱 · DB VM 대시보드 없음 → #283 |
+| 저장된 대시보드 | 차트 기본 대시보드만 있음. 앱 · DB VM 대시보드 없음 → #283 (12/8 dev · prod 반영) |
 | 지표 보관 | `retention: 3d` (prod Prometheus) |
 
 ### SLI · SLO 초안
