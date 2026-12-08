@@ -1,0 +1,9 @@
+# 부하 테스트 측정 결과
+out/
+results/
+*.log
+
+# 로컬 환경변수 및 인증 정보
+.env
+.env.*
+!.env.example

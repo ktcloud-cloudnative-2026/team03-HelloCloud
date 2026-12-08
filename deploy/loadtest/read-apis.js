@@ -3,6 +3,7 @@
 import http from 'k6/http';
 import { check, sleep, fail } from 'k6';
 import exec from 'k6/execution';
+import { Counter, Trend, Rate } from 'k6/metrics';
 
 const BASE_URL = __ENV.BASE_URL || 'http://10.10.24.101';
 const REALM = __ENV.KC_REALM || 'hellocloud';
@@ -23,12 +24,32 @@ if (!(THINK_SECONDS >= 0)) {
 
 const TOKEN_URL = `${BASE_URL}/realms/${REALM}/protocol/openid-connect/token`;
 
+// SC-01: 본 측정 구간 전용 성능 지표
+const baselineRequests = new Counter('baseline_requests');
+const baselineDuration = new Trend('baseline_duration', true);
+const baselineErrors = new Rate('baseline_errors');
+
 // 워밍업과 마무리 구간은 파드가 막 데워지거나 사용자가 줄어드는 중이라 숫자가 흔들린다.
 // 합격 판정은 사용자 수가 일정한 load 구간만 본다.
 const fullScenarios = {
   warmup: { executor: 'ramping-vus', startVUs: 0, stages: [{ duration: '2m', target: VUS }] },
   load: { executor: 'constant-vus', vus: VUS, duration: '5m', startTime: '2m' },
   rampdown: { executor: 'ramping-vus', startVUs: VUS, stages: [{ duration: '1m', target: 0 }], startTime: '7m' },
+};
+
+// SC-01: 하나의 시나리오에서 VU와 세션을 유지한다.
+const baselineScenarios = {
+  baseline: {
+    executor: 'ramping-vus',
+    startVUs: 0,
+    stages: [
+      { duration: '2m', target: VUS },
+      { duration: '5m', target: VUS },
+      { duration: '1m', target: 0 },
+    ],
+    gracefulRampDown: '0s',
+    gracefulStop: '0s',
+  },
 };
 
 // 본 실행 전에 토큰 · 주소가 맞는지 30초만 확인한다.
@@ -70,16 +91,101 @@ const loadThresholds = {
   'http_req_failed{scenario:load,type:api}': ['rate<0.01'],
 };
 
-const scenariosByMode = { smoke: smokeScenarios, full: fullScenarios, step: stepScenarios };
+// SC-01: 본 측정 구간 성공 기준 및 클러스터 보호
+const baselineThresholds = {
+  baseline_requests: ['count>0'],
+  baseline_duration: ['p(95)<500'],
+  baseline_errors: [
+    'rate<0.01',
+    {
+      threshold: 'rate<0.05',
+      abortOnFail: true,
+      delayAbortEval: '150s',
+    },
+  ],
+  'http_req_failed{scenario:baseline}': [
+    {
+      threshold: 'rate<0.05',
+      abortOnFail: true,
+      delayAbortEval: '30s',
+    },
+  ],
+};
+
+const scenariosByMode = {
+  smoke: smokeScenarios,
+  full: fullScenarios,
+  step: stepScenarios,
+  baseline: baselineScenarios,
+};
+
 if (!scenariosByMode[MODE]) {
-  throw new Error(`MODE는 smoke, full, step 중 하나입니다: ${MODE}`);
+  throw new Error(`MODE는 smoke, full, step, baseline 중 하나입니다: ${MODE}`);
 }
 
 export const options = {
   scenarios: scenariosByMode[MODE],
-  thresholds: MODE === 'step' ? stepThresholds() : loadThresholds,
+  thresholds:
+    MODE === 'baseline'
+      ? baselineThresholds
+      : MODE === 'step'
+        ? stepThresholds()
+        : loadThresholds,
   summaryTrendStats: ['avg', 'p(50)', 'p(95)', 'p(99)', 'max'],
 };
+
+// SC-01: baseline 시나리오의 측정 구간 구분
+function currentBaselinePhase() {
+  if (MODE !== 'baseline') {
+    return undefined;
+  }
+
+  const elapsed = (Date.now() - exec.scenario.startTime) / 1000;
+
+  if (elapsed < 120) {
+    return 'warmup';
+  }
+
+  if (elapsed < 420) {
+    return 'load';
+  }
+
+  return 'rampdown';
+}
+
+// SC-01: 본 측정 구간에 완료된 API 요청만 집계한다.
+function recordBaseline(response) {
+  if (currentBaselinePhase() !== 'load') {
+    return;
+  }
+
+  baselineRequests.add(1);
+  baselineDuration.add(response.timings.duration);
+  baselineErrors.add(response.status !== 200);
+}
+
+// SC-01: Grafana 비교를 위한 예정 측정 구간 기록
+function logBaselineSchedule() {
+  if (
+    MODE !== 'baseline' ||
+    exec.vu.idInTest !== 1 ||
+    exec.vu.iterationInScenario !== 0
+  ) {
+    return;
+  }
+
+  const start = exec.scenario.startTime;
+
+  const toKST = (timestamp) =>
+    new Date(timestamp + 9 * 3600 * 1000)
+      .toISOString()
+      .replace('Z', '+09:00');
+
+  console.log(`[SC-01] 워밍업 시작: ${toKST(start)}`);
+  console.log(`[SC-01] 본 측정 시작 예정: ${toKST(start + 120000)}`);
+  console.log(`[SC-01] 본 측정 종료 예정: ${toKST(start + 420000)}`);
+  console.log(`[SC-01] 전체 종료 예정: ${toKST(start + 480000)}`);
+}
 
 // 지금 몇 번째 칸인지. 칸이 바뀌는 처음 30초(사람이 늘어나는 중)도 그 칸으로 센다
 function currentStep() {
@@ -149,6 +255,8 @@ export function setup() {
 let session = null;
 
 export default function (data) {
+  logBaselineSchedule();
+
   if (!session || Date.now() > session.renewAt) {
     session = login();
   }
@@ -160,8 +268,13 @@ export default function (data) {
   });
 
   const me = http.get(`${BASE_URL}/api/users/me`, params('GET /api/users/me'));
+  recordBaseline(me);
+
   const orgs = http.get(`${BASE_URL}/api/orgs?page=0&size=20`, params('GET /api/orgs'));
+  recordBaseline(orgs);
+
   const files = http.get(`${BASE_URL}/api/files?orgId=${data.orgId}&page=0&size=20`, params('GET /api/files'));
+  recordBaseline(files);
 
   check(me, { 'me 200': (r) => r.status === 200 });
   check(orgs, { 'orgs 200': (r) => r.status === 200 });
