@@ -30,7 +30,7 @@
 | 작업 대기열 | Redis Streams | Google Calendar 반영과 음성 변환 작업을 쌓아 두고 처리 | 이 두 곳에만 씀. 재시작해도 남도록 Redis 저장 설정을 켬 |
 | 파일 저장소 | SeaweedFS | 파일, 회의 음성 임시 파일, 드로잉 이미지 | 그대로 |
 | 화상 회의 | LiveKit, LiveKit Egress | 영상 · 음성 · 화면 공유, 음성 파일 내보내기 | 브라우저와 UDP로 직접 연결해야 함(6절) |
-| 음성 변환 | Whisper(faster-whisper 후보) | 회의 음성을 글로 | GPU 없이 CPU로 돌림, 모델 크기는 PoC로 결정(#291) |
+| 음성 변환 | faster-whisper `small`(CPU · INT8, 언어 `ko`) | 회의 음성을 글로 | GPU 없이 CPU로 돌림. PoC에서 10분 음성을 약 3분에 변환, 메모리 약 870MiB(#291). 처리기는 동시 1건, requests CPU 2 · 메모리 1.5Gi, dev에서는 평소 0개. 적용 때 VAD를 켜고 실제 회의 녹음으로 다시 확인, 정확도가 부족하면 `large-v3-turbo`가 대안 |
 | 공동 편집 | Yjs + Hocuspocus | 여러 명이 동시에 고친 내용을 합침 | 편집기 · 드로잉 도구는 담당자가 결정 |
 | 외부 연동 | Google Calendar API, Gmail | 예약 반영, 이메일 알림 | 팀 공용 Google Cloud 프로젝트 재사용 |
 | 입구 | Envoy Gateway | 외부 요청을 서비스로 보냄, 요청 한도 | 그대로 |
@@ -82,5 +82,4 @@
 |---|---|---|
 | 서비스 메시 선정 | Istio Ambient를 메시 없음 · ztunnel만 · ztunnel + waypoint 세 구성으로 재서 사이드카 결과와 비교하고, prod 도입 기준을 결정 기록(ADR)에 남김. Ambient면 NetworkPolicy에서 15008 포트(HBONE)를 열어야 함 | #288 |
 | LiveKit 연결 경로 | prod는 공인 IP 없이 Cloudflare를 거치므로 화상 회의의 UDP가 들어오지 않음. TURN(TCP/TLS) 또는 LiveKit Cloud 무료 한도를 시험 | #290 |
-| Whisper 모델 크기 | CPU로 10분 음성을 10분 안에 바꿀 수 있는 크기와 한국어 정확도 | #291 |
 | 클러스터 자원 · PostgreSQL 위치 · NetworkPolicy 지원 · SonarQube 위치 | 확인 끝, 팀 결정 두 가지만 남음. ① 자원: prod 워커는 들어감, dev 워커는 예약 CPU 부족(대부분 Whisper · LiveKit Egress) → 기존 서비스 CPU 예약 줄이기 · Whisper는 필요할 때만 띄우기 · 워커 추가 중 결정. cp에는 아무것도 추가하지 않음 ② PostgreSQL: 기존 DB VM에 함께 두는 안(남은 메모리 약 2GiB, DB VM 경보 #298과 함께). NetworkPolicy는 dev 시험 정책으로 차단 확인, SonarQube는 Cloud Free + Sonar way로 결정(4절) | #292 |
