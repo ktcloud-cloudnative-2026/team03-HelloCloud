@@ -54,7 +54,7 @@
 | 장애 주입 | Chaos Mesh 또는 메시의 장애 주입 기능 | 지연 · 오류 · 파드 장애를 일부러 일으킴 | 같은 실험을 반복 실행 | 김준형 · 김기선 |
 | SLO | Sloth 또는 Pyrra | 목표(SLO)에서 경보 규칙을 자동 생성 | 에러 예산 경보를 손으로 쓰지 않음 | 김기선 |
 | 추적 | OpenTelemetry + Grafana Tempo | 요청 하나가 거친 서비스와 구간별 시간 기록 | 지금 Grafana에서 로그와 추적을 오감, 세 언어 모두 지원 | 정호윤 |
-| 코드 품질 | SonarQube Community Build | 코드 품질 검사 · 기준 미달 시 차단 | Java · TypeScript · Python 모두 지원 | 주연후 |
+| 코드 품질 | SonarQube Cloud Free (PoC) · 클러스터 내부 Community Build 후보 | 코드 품질 검사 · 기준 미달 시 차단 | file-service에서 Cloud PR 분석 검증 중. 설치 위치와 머지 차단 방식은 #292에서 결정 | 주연후 |
 | 배포 규칙 | Kyverno | 규칙을 어긴 배포를 클러스터가 거부 | 규칙을 YAML로 써서 배우기 쉬움 | 주연후 |
 | 배포 | Argo Rollouts | 카나리 배포, 지표를 보고 자동 롤백 | Argo CD와 같은 계열, 지표 판정 기능 제공 | 주연후 |
 | 네트워크 | NetworkPolicy | 파드 사이 · 외부 통신을 허용 목록으로 제한 | 메시와 별개로 한 단계 아래에서 막음. 지금 CNI 지원 여부 확인 필요(#292) | 박건률 |
