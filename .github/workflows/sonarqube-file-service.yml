@@ -1,0 +1,63 @@
+name: SonarQube PoC
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+    paths:
+      - 'services/**'
+      - '.github/workflows/sonarqube-file-service.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sonar-file-service-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  file-service:
+    name: SonarQube file-service
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      SONAR_ORGANIZATION: ${{ vars.SONAR_ORGANIZATION }}
+      SONAR_FILE_SERVICE_PROJECT_KEY: ${{ vars.SONAR_FILE_SERVICE_PROJECT_KEY }}
+    steps:
+      - name: Check SonarQube configuration
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        run: |
+          : "${SONAR_TOKEN:?SONAR_TOKEN is unavailable}"
+          : "${SONAR_ORGANIZATION:?SONAR_ORGANIZATION is missing}"
+          : "${SONAR_FILE_SERVICE_PROJECT_KEY:?SONAR_FILE_SERVICE_PROJECT_KEY is missing}"
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+
+      - name: Compile and test file-service
+        working-directory: services
+        run: |
+          export JAVA_HOME="${JAVA_HOME_17_X64:?Java 17 is unavailable}"
+          ./gradlew :file-service:test --no-daemon
+
+      - name: Analyze file-service and wait for the Quality Gate
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
+        with:
+          projectBaseDir: services/file-service
+          args: >
+            -Dsonar.organization=${{ env.SONAR_ORGANIZATION }}
+            -Dsonar.projectKey=${{ env.SONAR_FILE_SERVICE_PROJECT_KEY }}
+            -Dsonar.sources=src/main/java
+            -Dsonar.tests=src/test/java
+            -Dsonar.java.binaries=build/classes/java/main
+            -Dsonar.java.test.binaries=build/classes/java/test
+            -Dsonar.java.libraries=../libs/common/build/libs/*.jar
+            -Dsonar.junit.reportPaths=build/test-results/test
+            -Dsonar.qualitygate.wait=true
