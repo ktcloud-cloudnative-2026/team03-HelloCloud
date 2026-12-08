@@ -57,7 +57,7 @@
 | 코드 품질 | SonarQube Cloud Free, 기준은 Sonar way | 코드 품질 검사 · 기준 미달 시 차단 | 서버 · DB가 없어 클러스터 자원을 쓰지 않음(dev cp 여유 부족). 공개 저장소라 코드 줄 수 제한 없음. Free는 사용자 정의 기준을 못 만들어 기본 기준(Sonar way)을 씀(12/08 결정, #292). 서비스마다 프로젝트를 따로 두고, 검증이 끝난 서비스부터 main 필수 검사(`SonarQube <서비스명>`)에 추가. 순서: file(12/08 적용) → user → chat · web(lcov 커버리지)은 S2, 신규 서비스 5개는 만들 때부터 같은 설정을 넣어 S3까지 | 주연후 |
 | 배포 규칙 | Kyverno | 규칙을 어긴 배포를 클러스터가 거부 | 규칙을 YAML로 써서 배우기 쉬움 | 주연후 |
 | 배포 | Argo Rollouts | 카나리 배포, 지표를 보고 자동 롤백 | Argo CD와 같은 계열, 지표 판정 기능 제공 | 주연후 |
-| 네트워크 | NetworkPolicy | 파드 사이 · 외부 통신을 허용 목록으로 제한 | 메시와 별개로 한 단계 아래에서 막음. dev · prod CNI가 Calico라 교체 없이 지원, 실제 클러스터에서 시험 정책 확인은 #292 | 박건률 |
+| 네트워크 | NetworkPolicy | 파드 사이 · 외부 통신을 허용 목록으로 제한 | 메시와 별개로 한 단계 아래에서 막음. dev · prod CNI가 Calico라 교체 없이 지원, dev 시험 정책으로 차단 확인(12/08, #292) | 박건률 |
 | 서비스 메시 | Istio Ambient 실측 중 (사이드카는 기준선) | 서비스 사이 암호화 · 허용 정책 | 사이드카 비용(p95 94 → 256ms)이 커서 가벼운 방식과 비교. Linkerd(오픈소스 stable 배포 중단)와 Cilium(CNI 교체 필요)은 서류 검토로 제외하고 Ambient만 dev에서 실측(#288). 재시도 · 차단기는 코드, 카나리 트래픽은 Envoy Gateway에서 나누는 안 | 박건률 |
 | 확장 | HPA, KEDA(후보) | CPU · 요청 수 기준 확장, 작업 대기열 길이 기준 확장 | 음성 변환 처리기는 CPU보다 대기열이 기준 | 정호윤 |
 
@@ -83,4 +83,4 @@
 | 서비스 메시 선정 | Istio Ambient를 메시 없음 · ztunnel만 · ztunnel + waypoint 세 구성으로 재서 사이드카 결과와 비교하고, prod 도입 기준을 결정 기록(ADR)에 남김. Ambient면 NetworkPolicy에서 15008 포트(HBONE)를 열어야 함 | #288 |
 | LiveKit 연결 경로 | prod는 공인 IP 없이 Cloudflare를 거치므로 화상 회의의 UDP가 들어오지 않음. TURN(TCP/TLS) 또는 LiveKit Cloud 무료 한도를 시험 | #290 |
 | Whisper 모델 크기 | CPU로 10분 음성을 10분 안에 바꿀 수 있는 크기와 한국어 정확도 | #291 |
-| 클러스터 자원 · PostgreSQL 위치 · NetworkPolicy 지원 · SonarQube 위치 | 남은 것: 서비스 5개와 새 도구가 들어갈 자원이 있는지, PostgreSQL을 기존 DB VM에 둘지. NetworkPolicy는 Calico로 지원(시험 정책 확인 남음), SonarQube는 Cloud Free + Sonar way로 결정(4절) | #292 |
+| 클러스터 자원 · PostgreSQL 위치 · NetworkPolicy 지원 · SonarQube 위치 | 확인 끝, 팀 결정 두 가지만 남음. ① 자원: prod 워커는 들어감, dev 워커는 예약 CPU 부족(대부분 Whisper · LiveKit Egress) → 기존 서비스 CPU 예약 줄이기 · Whisper는 필요할 때만 띄우기 · 워커 추가 중 결정. cp에는 아무것도 추가하지 않음 ② PostgreSQL: 기존 DB VM에 함께 두는 안(남은 메모리 약 2GiB, DB VM 경보 #298과 함께). NetworkPolicy는 dev 시험 정책으로 차단 확인, SonarQube는 Cloud Free + Sonar way로 결정(4절) | #292 |
