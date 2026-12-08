@@ -96,7 +96,7 @@ jobs:
           kyverno_version=v1.20.0
           kyverno_dir=$(mktemp -d "$RUNNER_TEMP/kyverno.XXXXXX")
           archive="kyverno-cli_${kyverno_version}_linux_x86_64.tar.gz"
-          curl -fsSL --retry 3 \
+          curl -fsSL --retry 3 --proto '=https' --proto-redir '=https' \
             "https://github.com/kyverno/kyverno/releases/download/${kyverno_version}/${archive}" \
             -o "$kyverno_dir/$archive"
           printf '%s  %s\n' \
