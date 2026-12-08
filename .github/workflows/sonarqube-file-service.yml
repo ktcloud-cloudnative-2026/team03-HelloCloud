@@ -69,6 +69,7 @@ jobs:
         run: |
           export JAVA_HOME="${JAVA_HOME_17_X64:?Java 17 is unavailable}"
           ./gradlew :file-service:prepareSonar --no-daemon
+          echo "SONAR_JAVA_JDK_HOME=$JAVA_HOME" >> "$GITHUB_ENV"
 
       - name: Analyze file-service and wait for the Quality Gate
         if: steps.scope.outputs.analyze == 'true'
@@ -80,6 +81,8 @@ jobs:
           args: >
             -Dsonar.organization=${{ env.SONAR_ORGANIZATION }}
             -Dsonar.projectKey=${{ env.SONAR_FILE_SERVICE_PROJECT_KEY }}
+            -Dsonar.java.jdkHome=${{ env.SONAR_JAVA_JDK_HOME }}
+            -Dsonar.java.source=17
             -Dsonar.sources=src/main/java
             -Dsonar.tests=src/test/java
             -Dsonar.java.binaries=build/classes/java/main
