@@ -8,11 +8,16 @@
 *   `services/`: 백엔드 서비스, 웹 프론트, 테스트, Dockerfile, 로컬 개발 환경
 *   `docs/`: 기획, 설계, 협업, 운영 문서(목록은 `README.md`)
 *   `.github/workflows/ci.yaml`: CI 파이프라인(GitHub Actions)
+*   `.github/workflows/sonarqube-file-service.yml`: file-service SonarQube Cloud 분석
 
 ## 공통
 
 *   문서는 적고 최신으로 유지한다. 낡은 문서는 지운다. 코드와 문서는 같은
     커밋에서 고친다.
+*   이슈 · PR 댓글에서 결정이 나거나 설정(브랜치 보호, 클러스터 등)을 바꾸면
+    `docs/advanced/`(기획서 · 요구사항 · 기술 스택)와 `docs/conventions.md`의
+    해당 칸도 고친다. 바꿀 문서가 있으면 결정한 날 PR로 올리고 본문에 이슈
+    번호를 적는다.
 *   주석은 "왜"가 필요한 곳에만 단다.
 *   이미지/차트/패키지 버전은 고정한다. `latest` 금지.
 *   시크릿, 키, 토큰, kubeconfig는 커밋하지 않는다. 예시(`*.example`)만 둔다.
@@ -30,6 +35,8 @@
 *   공개 Helm 차트를 우선 쓰고, 없거나 맞지 않으면 자체 차트를 만든다.
 *   Argo CD로 배포한다. `main`이 곧 클러스터 상태이고, 롤백은 `git revert`다.
     공개 차트 버전은 `targetRevision`에 고정한다.
+*   dev · prod cp(컨트롤 플레인)에서는 빌드, 앱 실행, VS Code 원격 접속을
+    하지 않는다. cp는 메모리 여유가 거의 없다(12/08 dev cp OOM).
 *   클러스터를 손으로 바꾸지 않는다. 예외는 kubeadm, CNI, Argo CD 설치와
     시크릿 생성이며 절차는 `deploy/cluster/`에 둔다. 한 번 돌고 지우는 측정
     도구(부하 테스트 k6 Job)도 예외다. 파일은 `deploy/loadtest/`, 실행 · 삭제
