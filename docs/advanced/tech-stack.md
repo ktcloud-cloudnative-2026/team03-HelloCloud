@@ -54,7 +54,7 @@
 | 장애 주입 | Chaos Mesh 또는 메시의 장애 주입 기능 | 지연 · 오류 · 파드 장애를 일부러 일으킴 | 같은 실험을 반복 실행 | 김준형 · 김기선 |
 | SLO | Sloth 또는 Pyrra | 목표(SLO)에서 경보 규칙을 자동 생성 | 에러 예산 경보를 손으로 쓰지 않음 | 김기선 |
 | 추적 | OpenTelemetry + Grafana Tempo | 요청 하나가 거친 서비스와 구간별 시간 기록 | 지금 Grafana에서 로그와 추적을 오감, 세 언어 모두 지원 | 정호윤 |
-| 코드 품질 | SonarQube Cloud Free (PoC) | 코드 품질 검사 · 기준 미달 시 차단 | 서버 · DB가 없어 클러스터 자원을 쓰지 않음(dev cp 여유 부족, #292). 공개 저장소라 코드 줄 수 제한 없음. Free는 사용자 정의 기준을 못 만들어 기본 기준(Sonar way)을 씀. file-service PR 분석이 동작하고, 12/08부터 main 필수 검사로 걸어 머지 차단을 검증 중. 나머지 서비스로 넓히는 방식은 #292 | 주연후 |
+| 코드 품질 | SonarQube Cloud Free, 기준은 Sonar way | 코드 품질 검사 · 기준 미달 시 차단 | 서버 · DB가 없어 클러스터 자원을 쓰지 않음(dev cp 여유 부족). 공개 저장소라 코드 줄 수 제한 없음. Free는 사용자 정의 기준을 못 만들어 기본 기준(Sonar way)을 씀(12/08 결정, #292). 서비스마다 프로젝트를 따로 두고, 검증이 끝난 서비스부터 main 필수 검사(`SonarQube <서비스명>`)에 추가. 순서: file(12/08 적용) → user → chat · web(lcov 커버리지)은 S2, 신규 서비스 5개는 만들 때부터 같은 설정을 넣어 S3까지 | 주연후 |
 | 배포 규칙 | Kyverno | 규칙을 어긴 배포를 클러스터가 거부 | 규칙을 YAML로 써서 배우기 쉬움 | 주연후 |
 | 배포 | Argo Rollouts | 카나리 배포, 지표를 보고 자동 롤백 | Argo CD와 같은 계열, 지표 판정 기능 제공 | 주연후 |
 | 네트워크 | NetworkPolicy | 파드 사이 · 외부 통신을 허용 목록으로 제한 | 메시와 별개로 한 단계 아래에서 막음. dev · prod CNI가 Calico라 교체 없이 지원, 실제 클러스터에서 시험 정책 확인은 #292 | 박건률 |
@@ -83,4 +83,4 @@
 | 서비스 메시 선정 | Istio Ambient를 메시 없음 · ztunnel만 · ztunnel + waypoint 세 구성으로 재서 사이드카 결과와 비교하고, prod 도입 기준을 결정 기록(ADR)에 남김. Ambient면 NetworkPolicy에서 15008 포트(HBONE)를 열어야 함 | #288 |
 | LiveKit 연결 경로 | prod는 공인 IP 없이 Cloudflare를 거치므로 화상 회의의 UDP가 들어오지 않음. TURN(TCP/TLS) 또는 LiveKit Cloud 무료 한도를 시험 | #290 |
 | Whisper 모델 크기 | CPU로 10분 음성을 10분 안에 바꿀 수 있는 크기와 한국어 정확도 | #291 |
-| 클러스터 자원 · PostgreSQL 위치 · NetworkPolicy 지원 · SonarQube 위치 | 남은 것: 서비스 5개와 새 도구가 들어갈 자원이 있는지, PostgreSQL을 기존 DB VM에 둘지. NetworkPolicy는 Calico로 지원(시험 정책 확인 남음), SonarQube는 Cloud Free로 PoC 중 | #292 |
+| 클러스터 자원 · PostgreSQL 위치 · NetworkPolicy 지원 · SonarQube 위치 | 남은 것: 서비스 5개와 새 도구가 들어갈 자원이 있는지, PostgreSQL을 기존 DB VM에 둘지. NetworkPolicy는 Calico로 지원(시험 정책 확인 남음), SonarQube는 Cloud Free + Sonar way로 결정(4절) | #292 |
