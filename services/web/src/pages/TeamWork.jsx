@@ -95,7 +95,7 @@ export default function TeamWork({ orgId, calendar, userId, owner }) {
             id: item.id, title: item.title, room: item.room, startsAt: item.startsAt.slice(0, 16), endsAt: item.endsAt.slice(0, 16),
           } : { ...item, assigneeId: item.assigneeId ?? '' })}>수정</button>
           <button type="button" disabled={pending} onClick={() => {
-            if (window.confirm('이 항목을 삭제할까요?')) save({ id: item.id }, 'DELETE')
+            if (window.confirm('이 항목을 삭제할까요?')) void save({ id: item.id }, 'DELETE')
           }}>삭제</button>
         </div>}
       </li>
@@ -122,7 +122,7 @@ export default function TeamWork({ orgId, calendar, userId, owner }) {
       {form && (
         <form className="team-work-form" onSubmit={(event) => {
           event.preventDefault()
-          save(form, form.id ? 'PUT' : 'POST')
+          void save(form, form.id ? 'PUT' : 'POST')
         }}>
           <fieldset disabled={pending}>
             <legend>{form.id ? '항목 수정' : '새 항목'}</legend>
