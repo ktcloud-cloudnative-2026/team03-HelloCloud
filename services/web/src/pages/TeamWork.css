@@ -1,0 +1,45 @@
+.team-work-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .65rem;
+}
+.team-work-actions h1 { margin-right: auto; }
+.team-work-board {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem;
+}
+.team-work-board > section, .team-work-form {
+  padding: 1rem;
+  border-radius: .65rem;
+  background: var(--team-work-panel, #f1f5f9);
+}
+.team-work-board h2 { font-size: 1rem; }
+.team-work ul { list-style: none; padding: 0; }
+.team-work li {
+  margin-block: .5rem;
+  padding: .75rem;
+  border: 1px solid #cbd5e1;
+  border-radius: .55rem;
+  overflow-wrap: anywhere;
+}
+.team-work li p { white-space: pre-wrap; }
+.team-work-form fieldset {
+  display: grid;
+  gap: .75rem;
+  border: 0;
+}
+.team-work-form label {
+  display: grid;
+  gap: .25rem;
+  max-width: 32rem;
+}
+.team-work input, .team-work select, .team-work textarea, .team-work button, .team-work-form input {
+  padding: .5rem;
+  border: 1px solid #b7c3d4;
+  border-radius: .4rem;
+}
+@media (max-width: 700px) {
+  .team-work-board { grid-template-columns: 1fr; }
+}

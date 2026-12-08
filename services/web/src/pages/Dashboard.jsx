@@ -2,6 +2,8 @@
 import { useEffect, useState } from 'react'
 import FileManager from './FileManager'
 import ChatPage from './ChatPage'
+import TeamWork from './TeamWork'
+import { apiRequest } from '../api/client'
 import { getMe } from '../api/users'
 import { logout } from '../auth/keycloak'
 import BrandIcon from '../brand/BrandIcon.jsx'
@@ -31,7 +33,11 @@ const quickLinks = [
   { id: 'calendar', icon: 'calendar', label: '일정', description: '팀 일정 확인하기' },
 ]
 
-function Dashboard({ organization, onBack, onLeave }) {
+function Dashboard({ organization, onBack, onLeave, onRename }) {
+  const [renameOpen, setRenameOpen] = useState(false)
+  const [name, setName] = useState(organization.name)
+  const [nameError, setNameError] = useState('')
+  const [renaming, setRenaming] = useState(false)
   const [activeMenu, setActiveMenu] = useState('dashboard')
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [inviteOpen, setInviteOpen] = useState(false)
@@ -41,6 +47,24 @@ function Dashboard({ organization, onBack, onLeave }) {
   const activities = dashboardData.activities ?? []
 
   const organizationName = organization?.name || 'HelloCloud 개발팀'
+  async function renameOrganization(event) {
+    event.preventDefault()
+    setRenaming(true)
+    setNameError('')
+    try {
+      const renamed = await apiRequest(`/api/orgs/${organization.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ name }),
+      })
+      onRename(renamed)
+      setRenameOpen(false)
+    } catch (error) {
+      setNameError(error.message)
+    } finally {
+      setRenaming(false)
+    }
+  }
+
   const organizationInitials =
     organization?.initials || organizationName.slice(0, 2).toUpperCase()
 
@@ -164,6 +188,13 @@ function Dashboard({ organization, onBack, onLeave }) {
 
           <div className="dashboard-topbar-right">
             <span className="dashboard-demo-badge">DEMO</span>
+            {organization.role === 'OWNER' && (
+              <button type="button" className="dashboard-logout" onClick={() => {
+                setName(organization.name)
+                setNameError('')
+                setRenameOpen(true)
+              }} disabled={renameOpen}>조직 이름 변경</button>
+            )}
             {organization?.role === 'OWNER' && (
               <button
                 type="button"
@@ -183,6 +214,19 @@ function Dashboard({ organization, onBack, onLeave }) {
         </header>
 
         <main className="dashboard-main">
+          {renameOpen && (
+            <form className="team-work-form" onSubmit={renameOrganization}>
+              <fieldset disabled={renaming}>
+                <legend>조직 이름 변경</legend>
+                <label>새 이름<input required value={name} onChange={(event) => setName(event.target.value)} /></label>
+                {nameError && <p role="alert">{nameError}</p>}
+                <div className="team-work-actions">
+                  <button type="submit">저장</button>
+                  <button type="button" onClick={() => setRenameOpen(false)}>취소</button>
+                </div>
+              </fieldset>
+            </form>
+          )}
           {activeMenu === 'dashboard' ? (
             <>
               <section className="dashboard-welcome">
@@ -300,25 +344,13 @@ function Dashboard({ organization, onBack, onLeave }) {
           ) : activeMenu === 'members' ? (
             <MemberList key={me?.displayName} organization={organization} onLeave={onLeave} />
           ) : (
-            <section className="dashboard-placeholder">
-              <span className="dashboard-placeholder-icon" aria-hidden="true">
-                <BrandIcon size={44} />
-              </span>
-              <h1>
-                {menuLabel(activeMenu)}
-              </h1>
-              <p>
-                이 기능은 현재 준비 중이에요.
-                <br />
-                대시보드 UI 구현 후 순차적으로 연결할 예정입니다.
-              </p>
-              <button
-                type="button"
-                onClick={() => setActiveMenu('dashboard')}
-              >
-                대시보드로 돌아가기
-              </button>
-            </section>
+            <TeamWork
+              key={`${organization.id}:${activeMenu}`}
+              orgId={organization.id}
+              calendar={activeMenu === 'calendar'}
+              userId={me?.id}
+              owner={organization.role === 'OWNER'}
+            />
           )}
         </main>
       </div>

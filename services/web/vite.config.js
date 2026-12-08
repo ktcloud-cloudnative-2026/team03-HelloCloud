@@ -13,6 +13,14 @@ export default defineConfig({
         changeOrigin: true,
         ws: true,
       },
+      '/api/boards': {
+        target: 'http://localhost:8083',
+        changeOrigin: true,
+      },
+      '/api/calendars': {
+        target: 'http://localhost:8084',
+        changeOrigin: true,
+      },
       '/api': {
         target: 'http://localhost:8081',
         changeOrigin: true,

@@ -1,0 +1,31 @@
+package com.ideaconnection.calendar;
+
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verifyNoInteractions;
+
+import com.ideaconnection.common.error.ApiException;
+import com.ideaconnection.common.security.OrganizationMembershipClient;
+import java.time.OffsetDateTime;
+import org.junit.jupiter.api.Test;
+import org.springframework.jdbc.core.simple.JdbcClient;
+
+class CalendarServiceTest {
+
+  @Test
+  void comparesTheActualInstantsBeforeWritingAnEvent() {
+    JdbcClient jdbc = mock(JdbcClient.class);
+    CalendarService calendar = new CalendarService(jdbc, mock(OrganizationMembershipClient.class));
+    var entry =
+        new CalendarController.EntryInput(
+            "일정",
+            "A",
+            OffsetDateTime.parse("2026-12-08T10:00+09:00"),
+            OffsetDateTime.parse("2026-12-08T01:00Z"));
+
+    assertThatThrownBy(() -> calendar.saveEntry(1, "member", null, entry, "Bearer test", "req"))
+        .isInstanceOf(ApiException.class)
+        .hasMessageContaining("시작과 종료 시각");
+    verifyNoInteractions(jdbc);
+  }
+}

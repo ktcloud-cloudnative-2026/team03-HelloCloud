@@ -1,4 +1,4 @@
 rootProject.name = 'ideaconnection-services'
 
-include 'common', 'user-service', 'file-service'
+include 'common', 'user-service', 'file-service', 'board-service', 'calendar-service'
 project(':common').projectDir = file('libs/common')

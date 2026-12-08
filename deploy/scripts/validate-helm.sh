@@ -4,13 +4,17 @@ set -euo pipefail
 DEPLOY_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 # 실제 이미지 없이도 CI 종류에 관계없이 배포 설정을 검사합니다.
-for app in user-service file-service chat-service web; do
+for app in user-service file-service chat-service web board-service calendar-service; do
   if [[ "$app" == *-service ]]; then
     CHART="$DEPLOY_DIR/charts/spring-service"
   else
     CHART="$DEPLOY_DIR/charts/web"
   fi
-  for environment in dev prod; do
+  environments=(dev prod)
+  if [[ "$app" == board-service || "$app" == calendar-service ]]; then
+    environments=(dev)
+  fi
+  for environment in "${environments[@]}"; do
     args=(
       --namespace "ideaconnection-$environment"
       -f "$DEPLOY_DIR/values/$app/values.yaml"
