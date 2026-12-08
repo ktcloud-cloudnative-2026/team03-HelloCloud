@@ -640,8 +640,14 @@ Redis 중지 전 같은 서버의 복구 명령을 준비하고, 예상 밖 영�
 
 ```promql
 # 가용성: 5xx가 아닌 요청 비율 (서비스별, 최근 1일)
+# 5xx가 한 번도 없으면 5xx 시계열이 아예 생기지 않아 결과가 "No data"가 된다.
+# 그래서 5xx 쪽이 비면 같은 서비스의 전체 요청 × 0(= 에러 0건)으로 채운다(`or`)
 1 - (
-  sum by (job)(rate(http_server_requests_seconds_count{namespace="ideaconnection-prod", status=~"5..", uri!="/metrics", uri!~"/health.*"}[1d]))
+  (
+    sum by (job)(rate(http_server_requests_seconds_count{namespace="ideaconnection-prod", status=~"5..", uri!="/metrics", uri!~"/health.*"}[1d]))
+    or
+    sum by (job)(rate(http_server_requests_seconds_count{namespace="ideaconnection-prod", uri!="/metrics", uri!~"/health.*"}[1d])) * 0
+  )
   /
   sum by (job)(rate(http_server_requests_seconds_count{namespace="ideaconnection-prod", uri!="/metrics", uri!~"/health.*"}[1d]))
 )
@@ -649,13 +655,29 @@ Redis 중지 전 같은 서버의 복구 명령을 준비하고, 예상 밖 영�
 # 지연: p95 (서비스별, 최근 5분)
 histogram_quantile(0.95, sum by (job, le)(rate(http_server_requests_seconds_bucket{namespace="ideaconnection-prod", uri!="/metrics", uri!~"/health.*"}[5m])))
 
-# DB 연결 상태 (1 = 정상, 0 = 연결 실패)
+# DB 연결 상태 — 지금 값 (1 = 정상, 0 = 연결 실패). 대시보드 · 경보용
 mysql_up{job="db-vm-mysql"}
 mongodb_up{job="db-vm-mongodb"}
 redis_up{job="db-vm-redis"}
+
+# DB 연결 상태 — 기간 비율 (최근 1일 중 연결된 비율). SLO 99.5% 판정용
+avg_over_time(mysql_up{job="db-vm-mysql"}[1d])
+avg_over_time(mongodb_up{job="db-vm-mongodb"}[1d])
+avg_over_time(redis_up{job="db-vm-redis"}[1d])
 ```
 
 - chat 전달 시간과 권한 회수는 Prometheus 지표가 없어 측정 스크립트(6장 · 2장)로 잽니다.
+
+### 지표가 없는 구간과 실제 장애 구분
+
+| 상황 | Prometheus에 남는 것 | SLO 계산 |
+|---|---|---|
+| 계획된 종료 (수업 VM 야간 꺼짐) | Prometheus도 같이 꺼져 **기록 자체가 없음** | `rate()` · `avg_over_time()`이 빈 구간을 빼고 계산 → **장애로 세지 않음** |
+| 실제 장애 (Prometheus는 살아 있음) | 5xx 응답, exporter의 `*_up = 0`, 대상의 `up = 0`이 **기록됨** | **장애로 셈** |
+| Prometheus까지 멈춘 장애 | 계획된 종료처럼 기록이 비어 버림 | 자동으로는 구분 안 됨 → 런북 · 장애 기록에 시간을 남기고 따로 반영 |
+
+- 12/8 10:29 dev cp 메모리 부족 때는 API 서버가 멈췄지만 Prometheus는 워커에서 돌고 있었습니다. 이때 수집이 이어졌는지는 S3 장애 탐지 훈련(OB-05)에서 확인합니다.
+- 계획된 종료 · 장애 시간은 Grafana 주석(annotation)으로 대시보드에 표시하는 방안을 S2 경보 정책에서 정합니다.
 
 ### 정할 것
 
@@ -663,6 +685,6 @@ redis_up{job="db-vm-redis"}
   보관 기간을 늘릴지(Prometheus PVC 5Gi) 팀과 정합니다.
 - **측정 시간:** 수업용 VM은 야간에 꺼져 그 시간에는 지표가 없습니다(12/7 19:00 ~ 12/8 09:04, `up{job="apiserver"}`와
   DB `*_up`이 같은 구간에서 빔). 꺼진 시간을 장애로 세지 않도록 SLO는 서버 가동 시간 기준으로 계산합니다.
-  위 가용성 식은 `rate()`라 데이터가 없는 구간을 자동으로 뺍니다.  
+  위 가용성 식은 `rate()`라 데이터가 없는 구간을 자동으로 뺍니다. 위 "지표가 없는 구간과 실제 장애 구분" 참고.
 - **목표값 확정:** S1 기준 성능 측정 결과를 받은 뒤 확정합니다.
 - **경보 연결:** 지연 · DB 연결 · 에러 버짓 경보는 S2 경보 정책에서 만듭니다.
