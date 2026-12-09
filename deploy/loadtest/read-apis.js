@@ -23,6 +23,17 @@ if (!(THINK_SECONDS >= 0)) {
 }
 
 const TOKEN_URL = `${BASE_URL}/realms/${REALM}/protocol/openid-connect/token`;
+// SC-01: baseline 측정 시간 상수 (초)
+// baseline/run.sh의 측정 시간 상수와 동일하게 유지한다.
+const BASELINE_WARMUP_SECONDS = 120;
+const BASELINE_MEASUREMENT_SECONDS = 300;
+const BASELINE_RAMPDOWN_SECONDS = 60;
+
+const BASELINE_LOAD_END_SECONDS =
+  BASELINE_WARMUP_SECONDS + BASELINE_MEASUREMENT_SECONDS;
+
+const BASELINE_TOTAL_SECONDS =
+  BASELINE_LOAD_END_SECONDS + BASELINE_RAMPDOWN_SECONDS;
 
 // SC-01: 본 측정 구간 전용 성능 지표
 const baselineRequests = new Counter('baseline_requests');
@@ -43,9 +54,9 @@ const baselineScenarios = {
     executor: 'ramping-vus',
     startVUs: 0,
     stages: [
-      { duration: '2m', target: VUS },
-      { duration: '5m', target: VUS },
-      { duration: '1m', target: 0 },
+      { duration: `${BASELINE_WARMUP_SECONDS}s`, target: VUS },
+      { duration: `${BASELINE_MEASUREMENT_SECONDS}s`, target: VUS },
+      { duration: `${BASELINE_RAMPDOWN_SECONDS}s`, target: 0 },
     ],
     gracefulRampDown: '0s',
     gracefulStop: '0s',
@@ -142,11 +153,11 @@ function currentBaselinePhase() {
 
   const elapsed = (Date.now() - exec.scenario.startTime) / 1000;
 
-  if (elapsed < 120) {
+  if (elapsed < BASELINE_WARMUP_SECONDS) {
     return 'warmup';
   }
 
-  if (elapsed < 420) {
+  if (elapsed < BASELINE_LOAD_END_SECONDS) {
     return 'load';
   }
 
@@ -182,9 +193,9 @@ function logBaselineSchedule() {
       .replace('Z', '+09:00');
 
   console.log(`[SC-01] 워밍업 시작: ${toKST(start)}`);
-  console.log(`[SC-01] 본 측정 시작 예정: ${toKST(start + 120000)}`);
-  console.log(`[SC-01] 본 측정 종료 예정: ${toKST(start + 420000)}`);
-  console.log(`[SC-01] 전체 종료 예정: ${toKST(start + 480000)}`);
+  console.log(`[SC-01] 본 측정 시작 예정: ${toKST(start + BASELINE_WARMUP_SECONDS * 1000)}`);
+  console.log(`[SC-01] 본 측정 종료 예정: ${toKST(start + BASELINE_LOAD_END_SECONDS * 1000)}`);
+  console.log(`[SC-01] 전체 종료 예정: ${toKST(start + BASELINE_TOTAL_SECONDS * 1000)}`);
 }
 
 // 지금 몇 번째 칸인지. 칸이 바뀌는 처음 30초(사람이 늘어나는 중)도 그 칸으로 센다

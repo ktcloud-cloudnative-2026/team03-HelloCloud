@@ -6,6 +6,11 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 K6_SCRIPT="$SCRIPT_DIR/../read-apis.js"
 
+# read-apis.js의 baseline 측정 구간과 동일하게 유지한다.
+WARMUP_SECONDS=120
+MEASUREMENT_SECONDS=300
+RAMPDOWN_SECONDS=60
+
 # 테스트 환경 설정
 BASE_URL="${BASE_URL:-http://10.10.24.101}"
 MODE="${MODE:-smoke}"
@@ -14,6 +19,14 @@ ORG_ID="${ORG_ID:-7}"
 THINK_SECONDS="${THINK_SECONDS:-1}"
 REPEAT="${REPEAT:-3}"
 COOLDOWN="${COOLDOWN:-180}"
+
+# 배포 환경 메타데이터
+USER_SERVICE_IMAGE="${USER_SERVICE_IMAGE:-unknown}"
+FILE_SERVICE_IMAGE="${FILE_SERVICE_IMAGE:-unknown}"
+CHAT_SERVICE_IMAGE="${CHAT_SERVICE_IMAGE:-unknown}"
+WEB_IMAGE="${WEB_IMAGE:-unknown}"
+
+GIT_COMMIT="$(git -C "$SCRIPT_DIR" rev-parse HEAD 2>/dev/null || echo unknown)"
 
 # 필수 환경 확인
 command -v k6 >/dev/null || {
@@ -50,7 +63,9 @@ fi
 # 결과 저장 디렉터리
 RUN_ID="$(date -u +%Y%m%dT%H%M%SZ)"
 OUT="$SCRIPT_DIR/out/$RUN_ID"
-mkdir -p "$OUT"
+
+mkdir -p "$SCRIPT_DIR/out"
+mkdir "$OUT"
 
 # 측정 조건 기록 (인증 정보 제외)
 cat > "$OUT/config.txt" <<EOF
@@ -61,6 +76,14 @@ ORG_ID=$ORG_ID
 THINK_SECONDS=$THINK_SECONDS
 REPEAT=$REPEAT
 COOLDOWN=$COOLDOWN
+WARMUP_SECONDS=$WARMUP_SECONDS
+MEASUREMENT_SECONDS=$MEASUREMENT_SECONDS
+RAMPDOWN_SECONDS=$RAMPDOWN_SECONDS
+GIT_COMMIT=$GIT_COMMIT
+USER_SERVICE_IMAGE=$USER_SERVICE_IMAGE
+FILE_SERVICE_IMAGE=$FILE_SERVICE_IMAGE
+CHAT_SERVICE_IMAGE=$CHAT_SERVICE_IMAGE
+WEB_IMAGE=$WEB_IMAGE
 EOF
 
 k6 version >> "$OUT/config.txt"
@@ -70,6 +93,7 @@ echo "IdeaConnection SC-01 Load Test"
 echo "Mode: $MODE"
 echo "VUs: $VUS"
 echo "Repeat: $REPEAT"
+echo "Git commit: $GIT_COMMIT"
 echo "Output: $OUT"
 echo "========================================"
 
@@ -82,32 +106,58 @@ for ((i=1; i<=REPEAT; i++)); do
   date -u +%FT%TZ > "$RUN_DIR/start.txt"
   echo "RUNNING" > "$RUN_DIR/status.txt"
 
-  if k6 run \
+  # k6 실패 시에도 결과 파일 분석을 수행하기 위해
+  # k6와 tee의 종료 코드를 각각 보존한다.
+  set +e
+
+  k6 run \
     -e BASE_URL="$BASE_URL" \
     -e MODE="$MODE" \
     -e VUS="$VUS" \
     -e ORG_ID="$ORG_ID" \
     -e THINK_SECONDS="$THINK_SECONDS" \
     --summary-export "$RUN_DIR/summary.json" \
-    "$K6_SCRIPT" 2>&1 | tee "$RUN_DIR/summary.txt"; then
+    "$K6_SCRIPT" 2>&1 | tee "$RUN_DIR/summary.txt"
 
-    date -u +%FT%TZ > "$RUN_DIR/end.txt"
+  PIPE_RESULTS=("${PIPESTATUS[@]}")
 
-    # 본 측정 구간의 핵심 성능 지표 추출
-    if [[ "$MODE" == "baseline" ]]; then
-      if ! python3 - "$RUN_DIR/summary.json" <<'PY' > "$RUN_DIR/baseline-result.txt"
+  set -e
+
+  K6_EXIT_CODE="${PIPE_RESULTS[0]}"
+  TEE_EXIT_CODE="${PIPE_RESULTS[1]}"
+
+  date -u +%FT%TZ > "$RUN_DIR/end.txt"
+
+  echo "$K6_EXIT_CODE" > "$RUN_DIR/k6-exit-code.txt"
+
+  PARSE_FAILED=0
+
+  # k6 성공 여부와 관계없이 생성된 측정 결과를 분석한다.
+  if [[ "$MODE" == "baseline" ]]; then
+    if [[ -s "$RUN_DIR/summary.json" ]]; then
+
+      if ! python3 - \
+        "$RUN_DIR/summary.json" \
+        "$MEASUREMENT_SECONDS" \
+        "$K6_EXIT_CODE" \
+        <<'PY' > "$RUN_DIR/baseline-result.txt"
 import json
 import sys
 
-with open(sys.argv[1], encoding="utf-8") as f:
+summary_path = sys.argv[1]
+measurement_seconds = int(sys.argv[2])
+k6_exit_code = int(sys.argv[3])
+
+with open(summary_path, encoding="utf-8") as f:
     data = json.load(f)
 
 metrics = data["metrics"]
 
-# JSON 지표 구조 확인
+
 def metric_values(name):
     metric = metrics[name]
     return metric.get("values", metric)
+
 
 requests = metric_values("baseline_requests")["count"]
 duration = metric_values("baseline_duration")
@@ -121,29 +171,73 @@ if errors is None:
 if requests <= 0:
     raise ValueError("No baseline API requests recorded")
 
-print("Measurement seconds: 300")
+print(f"Measurement seconds (planned): {measurement_seconds}")
+print(f"k6 exit code: {k6_exit_code}")
 print(f"API requests: {requests}")
-print(f"Average RPS: {requests / 300:.2f}")
+
+if k6_exit_code == 0:
+    print("Measurement status: COMPLETE")
+    print(f"Average RPS: {requests / measurement_seconds:.2f}")
+else:
+    print("Measurement status: UNVERIFIED")
+    print("Average RPS: N/A")
+    print("Note: Full measurement window is not guaranteed.")
+
 print(f"Average latency: {duration['avg']:.2f} ms")
 print(f"P95 latency: {duration['p(95)']:.2f} ms")
 print(f"P99 latency: {duration['p(99)']:.2f} ms")
 print(f"Error rate: {errors * 100:.2f}%")
 PY
       then
-        echo "PARSE_ERROR" > "$RUN_DIR/status.txt"
+        PARSE_FAILED=1
         echo "ERROR: 측정 결과 분석 실패."
         echo "원본 summary.json을 확인해 주세요."
-        exit 1
       fi
+
+    else
+      PARSE_FAILED=1
+
+      cat > "$RUN_DIR/baseline-result.txt" <<EOF
+Measurement status: UNAVAILABLE
+k6 exit code: $K6_EXIT_CODE
+Reason: summary.json is missing or empty.
+EOF
+
+      echo "ERROR: summary.json이 없거나 비어 있습니다."
+    fi
+  fi
+
+  # k6 실행 실패를 우선적으로 기록한다.
+  if (( K6_EXIT_CODE != 0 )); then
+    echo "FAIL" > "$RUN_DIR/status.txt"
+
+    if (( PARSE_FAILED != 0 )); then
+      echo "PARSE_ERROR" > "$RUN_DIR/analysis-status.txt"
+    else
+      echo "PASS" > "$RUN_DIR/analysis-status.txt"
     fi
 
-    echo "PASS" > "$RUN_DIR/status.txt"
-
-  else
-    date -u +%FT%TZ > "$RUN_DIR/end.txt"
-    echo "FAIL" > "$RUN_DIR/status.txt"
     echo "테스트 실패. 추가 반복 측정을 중단합니다."
+    echo "결과 저장 위치: $RUN_DIR"
     exit 1
+  fi
+
+  if (( TEE_EXIT_CODE != 0 )); then
+    echo "LOG_ERROR" > "$RUN_DIR/status.txt"
+    echo "ERROR: 테스트 로그 저장 실패."
+    exit 1
+  fi
+
+  if (( PARSE_FAILED != 0 )); then
+    echo "PARSE_ERROR" > "$RUN_DIR/status.txt"
+    echo "PARSE_ERROR" > "$RUN_DIR/analysis-status.txt"
+    exit 1
+  fi
+
+  echo "PASS" > "$RUN_DIR/status.txt"
+
+  if [[ "$MODE" == "baseline" ]]; then
+    echo "PASS" > "$RUN_DIR/analysis-status.txt"
   fi
 
   if (( i < REPEAT )); then
