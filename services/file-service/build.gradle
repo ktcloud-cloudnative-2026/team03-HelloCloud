@@ -1,6 +1,5 @@
 plugins {
     id 'org.springframework.boot'
-    id 'jacoco'
 }
 dependencies {
     implementation project(':common')
@@ -20,35 +19,4 @@ dependencies {
     testRuntimeOnly 'com.h2database:h2'
 }
 
-jacoco {
-    toolVersion = '0.8.14'
-}
-
-tasks.named('jacocoTestReport') {
-    dependsOn tasks.named('test')
-    reports {
-        xml.required = true
-    }
-}
-
-// The standalone scanner reads the same dependency JARs that Gradle resolves.
-tasks.register('prepareSonar', Sync) {
-    dependsOn tasks.named('jacocoTestReport')
-    into layout.buildDirectory.dir('sonar-classpath')
-    [
-        main: configurations.compileClasspath,
-        test: configurations.testCompileClasspath,
-    ].each { name, classpath ->
-        def jars = classpath.incoming.artifactView {
-            attributes {
-                attribute(
-                    LibraryElements.LIBRARY_ELEMENTS_ATTRIBUTE,
-                    objects.named(LibraryElements, LibraryElements.JAR)
-                )
-            }
-        }.files
-        into(name) {
-            from jars
-        }
-    }
-}
+apply from: rootProject.file('gradle/sonar-java.gradle')
