@@ -11,6 +11,7 @@
 *   `.github/workflows/sonarqube-file-service.yml`: file-service SonarQube Cloud 분석
 *   `.github/workflows/sonarqube-user-service.yml`: user-service SonarQube Cloud 분석
 *   `.github/workflows/sonarqube-chat-service.yml`: chat-service SonarQube Cloud 분석
+*   `.github/workflows/sonarqube-web.yml`: web SonarQube Cloud 분석
 
 ## 공통
 
