@@ -1,3 +1,4 @@
+import process from 'node:process'
 
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
@@ -12,6 +13,19 @@ export default defineConfig({
         target: 'http://localhost:3000',
         changeOrigin: true,
         ws: true,
+      },
+      '/api/notifications': {
+        target: process.env.NOTIFICATION_PROXY_TARGET || 'http://localhost:8085',
+        changeOrigin: true,
+      },
+      '/api/documents': {
+        target: process.env.DOCUMENT_PROXY_TARGET || 'http://localhost:8086',
+        changeOrigin: true,
+        ws: true,
+      },
+      '/api/meetings': {
+        target: process.env.MEETING_PROXY_TARGET || 'http://localhost:8087',
+        changeOrigin: true,
       },
       '/api/boards': {
         target: 'http://localhost:8083',

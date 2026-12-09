@@ -2,7 +2,9 @@ package com.ideaconnection.board;
 
 import com.ideaconnection.common.error.ApiException;
 import com.ideaconnection.common.security.OrganizationMembershipClient;
+import java.time.LocalDate;
 import java.util.List;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
@@ -13,7 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 class BoardService {
 
   private static final String CARDS =
-      "select id, title, description, stage, assignee_id from team_cards";
+      "select id, title, description, stage, assignee_id, start_date, due_date, source_channel_id, source_message_id from team_cards";
   private final JdbcClient jdbc;
   private final OrganizationMembershipClient organizations;
 
@@ -24,7 +26,10 @@ class BoardService {
 
   List<Card> cards(long org, String user, String authorization, String requestId) {
     organizations.requireMember(org, user, authorization, requestId);
-    return jdbc.sql(CARDS + " where org_id = ? order by id").param(org).query(Card.class).list();
+    return jdbc.sql(CARDS + " where org_id = ? order by coalesce(sort_order, id), id")
+        .param(org)
+        .query(Card.class)
+        .list();
   }
 
   @Transactional
@@ -37,7 +42,8 @@ class BoardService {
       String requestId) {
     organizations.requireMember(org, user, authorization, requestId);
     String title = title(input.title());
-    String description = text(input.description(), 2000);
+    String description = text(input.description(), 4000);
+    requireCardDates(input.startDate(), input.dueDate());
     Stage stage = input.stage();
     if (stage == null) {
       throw badRequest("카드 상태를 선택해 주세요.");
@@ -53,31 +59,123 @@ class BoardService {
           insert(
               jdbc.sql(
                       """
-          insert into team_cards (org_id, title, description, stage, assignee_id)
-          values (?, ?, ?, ?, ?)
+          insert into team_cards (org_id, title, description, stage, assignee_id, start_date, due_date)
+          values (?, ?, ?, ?, ?, ?, ?)
           """)
                   .param(org)
                   .param(title)
                   .param(description)
                   .param(stage.name())
-                  .param(assigneeId));
+                  .param(assigneeId)
+                  .param(input.startDate())
+                  .param(input.dueDate()));
     } else {
       requireUpdated(
           jdbc.sql(
                   """
-          update team_cards set title = ?, description = ?, stage = ?, assignee_id = ?
+          update team_cards set title = ?, description = ?, stage = ?, assignee_id = ?,
+            start_date = ?, due_date = ?
           where org_id = ? and id = ?
           """)
               .param(title)
               .param(description)
               .param(stage.name())
               .param(assigneeId)
+              .param(input.startDate())
+              .param(input.dueDate())
               .param(org)
               .param(id)
               .update());
     }
-    return new Card(id.toString(), title, description, stage, assigneeId);
+    return card(org, id);
   }
+
+  private Card card(long org, long id) {
+    return jdbc.sql(CARDS + " where org_id = ? and id = ?")
+        .param(org)
+        .param(id)
+        .query(Card.class)
+        .single();
+  }
+
+  @Transactional
+  SourceCard saveMessageCard(
+      long org,
+      String user,
+      BoardSourceController.MessageInput input,
+      String authorization,
+      String requestId) {
+    organizations.requireMember(org, user, authorization, requestId);
+    String channel = text(input.sourceChannelId(), 64);
+    String message = text(input.sourceMessageId(), 64);
+    if (channel.isEmpty() || message.isEmpty()) {
+      throw badRequest("원본 채널과 메시지가 필요합니다.");
+    }
+    String title = title(input.title());
+    String content = text(input.content(), 4000);
+    try {
+      long id =
+          insert(
+              jdbc.sql(
+                      """
+          insert into team_cards (org_id, title, description, stage, source_channel_id, source_message_id)
+          values (?, ?, ?, ?, ?, ?)
+          """)
+                  .param(org)
+                  .param(title)
+                  .param(content)
+                  .param(Stage.TODO.name())
+                  .param(channel)
+                  .param(message));
+      return new SourceCard(card(org, id), true);
+    } catch (DuplicateKeyException duplicate) {
+      Card existing =
+          jdbc.sql(CARDS + " where org_id = ? and source_message_id = ? for update")
+              .param(org)
+              .param(message)
+              .query(Card.class)
+              .optional()
+              .orElseThrow(() -> duplicate);
+      return new SourceCard(existing, false);
+    }
+  }
+
+  record SourceCard(Card card, boolean created) {}
+
+  @Transactional
+  void swapCards(
+      long org, String user, long first, long second, String authorization, String requestId) {
+    organizations.requireMember(org, user, authorization, requestId);
+    if (first == second) throw badRequest("서로 다른 카드를 선택해 주세요.");
+    List<CardOrder> rows =
+        jdbc.sql(
+                """
+        select id, stage, coalesce(sort_order, id) as position
+        from team_cards where org_id = ? and id in (?, ?) order by id for update
+        """)
+            .param(org)
+            .param(first)
+            .param(second)
+            .query(CardOrder.class)
+            .list();
+    if (rows.size() != 2) throw notFound();
+    CardOrder left = rows.get(0), right = rows.get(1);
+    if (!left.stage().equals(right.stage())) throw badRequest("같은 컬럼 안에서 순서를 바꿀 수 있습니다.");
+    jdbc.sql(
+            """
+        update team_cards set sort_order = case when id = ? then ? else ? end
+        where org_id = ? and id in (?, ?)
+        """)
+        .param(left.id())
+        .param(right.position())
+        .param(left.position())
+        .param(org)
+        .param(left.id())
+        .param(right.id())
+        .update();
+  }
+
+  private record CardOrder(long id, String stage, long position) {}
 
   void deleteCard(long org, String user, long id, String authorization, String requestId) {
     organizations.requireMember(org, user, authorization, requestId);
@@ -97,6 +195,14 @@ class BoardService {
   private static void requireUpdated(int count) {
     if (count == 0) {
       throw notFound();
+    }
+  }
+
+  static void requireCardDates(LocalDate start, LocalDate due) {
+    if ((start != null && (start.getYear() < 1000 || start.getYear() > 9999))
+        || (due != null && (due.getYear() < 1000 || due.getYear() > 9999))
+        || (start != null && due != null && due.isBefore(start))) {
+      throw badRequest("시작일과 마감일을 확인해 주세요.");
     }
   }
 
@@ -130,5 +236,14 @@ class BoardService {
     DONE
   }
 
-  record Card(String id, String title, String description, Stage stage, String assigneeId) {}
+  record Card(
+      String id,
+      String title,
+      String description,
+      Stage stage,
+      String assigneeId,
+      LocalDate startDate,
+      LocalDate dueDate,
+      String sourceChannelId,
+      String sourceMessageId) {}
 }

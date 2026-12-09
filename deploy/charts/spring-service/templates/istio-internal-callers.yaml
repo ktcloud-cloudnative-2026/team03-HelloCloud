@@ -1,0 +1,25 @@
+{{- with .Values.istioInternalCallers }}
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: {{ $.Release.Name }}-internal-callers
+  namespace: {{ $.Release.Namespace }}
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/instance: {{ $.Release.Name }}
+  action: DENY
+  rules:
+    - from:
+        - source:
+            notServiceAccounts:
+            {{- range . }}
+              - {{ if contains "/" . }}{{ . | quote }}{{ else }}{{ printf "%s/%s" $.Release.Namespace . | quote }}{{ end }}
+            {{- end }}
+      to:
+        - operation:
+            ports: [{{ $.Values.containerPort | toString | quote }}]
+            paths:
+              - /internal
+              - /internal/*
+{{- end }}

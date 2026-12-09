@@ -22,6 +22,36 @@ env:
       secretKeyRef:
         name: calendar-service-env
         key: OIDC_ISSUER_URI
+  - name: NOTIFICATION_REMINDER_TOKEN
+    valueFrom:
+      secretKeyRef:
+        name: calendar-service-env
+        key: NOTIFICATION_REMINDER_TOKEN
+        optional: true
+  - name: GOOGLE_CALENDAR_CLIENT_ID
+    valueFrom:
+      secretKeyRef:
+        name: calendar-service-env
+        key: GOOGLE_CALENDAR_CLIENT_ID
+        optional: true
+  - name: GOOGLE_CALENDAR_CLIENT_SECRET
+    valueFrom:
+      secretKeyRef:
+        name: calendar-service-env
+        key: GOOGLE_CALENDAR_CLIENT_SECRET
+        optional: true
+  - name: GOOGLE_CALENDAR_REDIRECT_URI
+    valueFrom:
+      secretKeyRef:
+        name: calendar-service-env
+        key: GOOGLE_CALENDAR_REDIRECT_URI
+        optional: true
+  - name: GOOGLE_CALENDAR_TOKEN_KEY
+    valueFrom:
+      secretKeyRef:
+        name: calendar-service-env
+        key: GOOGLE_CALENDAR_TOKEN_KEY
+        optional: true
 resources:
   requests:
     cpu: 100m

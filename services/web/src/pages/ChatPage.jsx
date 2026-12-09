@@ -28,10 +28,10 @@ const STATUS_LABELS = {
   revoked: '연결 끊김',
 }
 
-function ChatPage({ organization }) {
+function ChatPage({ organization, initialSource }) {
   const myId = getCurrentUserId()
   const [channels, setChannels] = useState([])
-  const [activeId, setActiveId] = useState(null)
+  const [activeId, setActiveId] = useState(initialSource?.sourceChannelId ?? null)
   const [messages, setMessages] = useState([])
   const [members, setMembers] = useState([])
   // 멤버 목록을 받은 조직. 지금 조직 것을 받기 전에는 모르는 보낸 사람을 따로 찾지 않는다
@@ -39,7 +39,7 @@ function ChatPage({ organization }) {
   // 'channel'이면 채널 대화, 'decisions'이면 고정 메시지 목록
   const [view, setView] = useState('channel')
   const [decisions, setDecisions] = useState([])
-  const [focusId, setFocusId] = useState(null)
+  const [focusId, setFocusId] = useState(initialSource?.sourceMessageId ?? null)
   const [ackOpen, setAckOpen] = useState(false)
   const [ackUserIds, setAckUserIds] = useState([])
   const [attachOpen, setAttachOpen] = useState(false)
@@ -167,7 +167,7 @@ function ChatPage({ organization }) {
   // 고정 메시지에서 원본으로 오면 그 메시지로 스크롤하고 잠깐 강조한다
   useEffect(() => {
     if (!focusId || view !== 'channel') return undefined
-    const element = listRef.current?.querySelector(`[data-message-id="${focusId}"]`)
+    const element = listRef.current?.querySelector(`[data-message-id="${CSS.escape(focusId)}"]`)
     if (!element) return undefined
     element.scrollIntoView({ block: 'center' })
     const timer = setTimeout(() => setFocusId(null), 2500)

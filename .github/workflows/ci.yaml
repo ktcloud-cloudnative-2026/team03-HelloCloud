@@ -21,7 +21,7 @@ env:
   REGISTRY: ghcr.io/ktcloud-cloudnative-2026
   # Spring 서비스는 공통 코드(libs, gradle) 때문에 services/ 전체를 빌드 재료로 쓰고,
   # 나머지(web, chat-service 등)는 자기 폴더만 쓴다
-  SPRING_SERVICES: user-service file-service board-service calendar-service
+  SPRING_SERVICES: user-service file-service board-service calendar-service notification-service
   # 도구 버전 고정 (latest 금지)
   YAMLLINT_VERSION: 1.37.1
   HELM_VERSION: v4.3.1
@@ -69,7 +69,7 @@ jobs:
           # Dockerfile이 있는 서비스 폴더와 web만 남긴다
           services=""
           for d in $dirs; do
-            case "$d" in *-service|web) [ -f "services/$d/Dockerfile" ] && services="$services $d" ;; esac
+            case "$d" in *-service|web|meeting-worker) [ -f "services/$d/Dockerfile" ] && services="$services $d" ;; esac
           done
           services=$(echo $services)
           deploy=false

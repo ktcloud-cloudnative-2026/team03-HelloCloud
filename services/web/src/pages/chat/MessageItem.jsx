@@ -2,6 +2,7 @@ import { useState } from 'react'
 import {
   addReaction,
   confirmMessage,
+  createCardFromMessage,
   getAcknowledgements,
   registerDecision,
   removeReaction,
@@ -13,6 +14,7 @@ function MessageItem({ message, myId, names, decided, focused, onUpdated, onDeci
   const [pickerOpen, setPickerOpen] = useState(false)
   const [ackList, setAckList] = useState(null)
   const [busy, setBusy] = useState(false)
+  const [cardCreated, setCardCreated] = useState(false)
 
   const mine = message.senderId === myId
   const nameOf = (id) => (id === myId ? '나' : names[id] ?? '알 수 없는 사용자')
@@ -50,6 +52,18 @@ function MessageItem({ message, myId, names, decided, focused, onUpdated, onDeci
     }
   }
 
+  const handleCreateCard = async () => {
+    setBusy(true)
+    try {
+      await createCardFromMessage(message.id)
+      setCardCreated(true)
+    } catch (e) {
+      onError('카드를 만들지 못했어요. ' + e.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
   const handleUnpin = async () => {
     setBusy(true)
     try {
@@ -78,7 +92,7 @@ function MessageItem({ message, myId, names, decided, focused, onUpdated, onDeci
       data-message-id={message.id}
     >
       <div className="chat-meta">
-        <strong>{nameOf(message.senderId)}</strong>
+        <strong>{message.senderType === 'SYSTEM' ? '시스템' : nameOf(message.senderId)}</strong>
         <time dateTime={message.createdAt}>{formatTime(message.createdAt)}</time>
         {decided && (
           <span className="chat-pinned" title="고정된 메시지" aria-label="고정된 메시지">
@@ -87,6 +101,9 @@ function MessageItem({ message, myId, names, decided, focused, onUpdated, onDeci
         )}
         {/* 디스코드처럼 메시지에 마우스를 올리면 뜨는 도구 */}
         <span className="chat-message-actions">
+          <button type="button" disabled={busy || cardCreated} onClick={() => { void handleCreateCard() }}>
+            {cardCreated ? '보드에 추가됨' : '카드 만들기'}
+          </button>
           <button
             type="button"
             aria-label="이모지 달기"

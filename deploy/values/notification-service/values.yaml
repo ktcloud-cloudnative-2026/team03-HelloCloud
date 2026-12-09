@@ -1,0 +1,90 @@
+containerPort: 8085
+image:
+  repository: ghcr.io/ktcloud-cloudnative-2026/idcn-notification-service
+env:
+  - name: DB_URL
+    valueFrom:
+      secretKeyRef:
+        name: notification-service-env
+        key: DB_URL
+  - name: DB_USERNAME
+    valueFrom:
+      secretKeyRef:
+        name: notification-service-env
+        key: DB_USERNAME
+  - name: DB_PASSWORD
+    valueFrom:
+      secretKeyRef:
+        name: notification-service-env
+        key: DB_PASSWORD
+  - name: OIDC_ISSUER_URI
+    valueFrom:
+      secretKeyRef:
+        name: notification-service-env
+        key: OIDC_ISSUER_URI
+  - name: NOTIFICATION_REMINDER_TOKEN
+    valueFrom:
+      secretKeyRef:
+        name: notification-service-env
+        key: NOTIFICATION_REMINDER_TOKEN
+        optional: true
+  - name: NOTIFICATION_ALERT_TOKEN
+    valueFrom:
+      secretKeyRef:
+        name: notification-service-env
+        key: NOTIFICATION_ALERT_TOKEN
+        optional: true
+  - name: CHAT_ALERT_TOKEN
+    valueFrom:
+      secretKeyRef:
+        name: notification-service-env
+        key: CHAT_ALERT_TOKEN
+        optional: true
+  - name: ALERT_ORG_ID
+    valueFrom:
+      secretKeyRef:
+        name: notification-service-env
+        key: ALERT_ORG_ID
+        optional: true
+  - name: ALERT_CHANNEL_ID
+    valueFrom:
+      secretKeyRef:
+        name: notification-service-env
+        key: ALERT_CHANNEL_ID
+        optional: true
+  - name: NOTIFICATION_DIRECTORY_TOKEN
+    valueFrom:
+      secretKeyRef:
+        name: notification-service-env
+        key: NOTIFICATION_DIRECTORY_TOKEN
+        optional: true
+  - name: GMAIL_CLIENT_ID
+    valueFrom:
+      secretKeyRef:
+        name: notification-service-env
+        key: GMAIL_CLIENT_ID
+        optional: true
+  - name: GMAIL_CLIENT_SECRET
+    valueFrom:
+      secretKeyRef:
+        name: notification-service-env
+        key: GMAIL_CLIENT_SECRET
+        optional: true
+  - name: GMAIL_REFRESH_TOKEN
+    valueFrom:
+      secretKeyRef:
+        name: notification-service-env
+        key: GMAIL_REFRESH_TOKEN
+        optional: true
+  - name: GMAIL_SENDER
+    valueFrom:
+      secretKeyRef:
+        name: notification-service-env
+        key: GMAIL_SENDER
+        optional: true
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    memory: 512Mi

@@ -1,0 +1,7 @@
+replicaCount: 1
+istioSidecarInjection: true
+serviceAccount:
+  create: true
+istioInternalCallers:
+  - calendar-service
+  - monitoring/monitoring-kube-prometheus-alertmanager

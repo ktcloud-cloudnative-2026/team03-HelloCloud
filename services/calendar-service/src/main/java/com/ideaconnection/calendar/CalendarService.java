@@ -15,7 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 class CalendarService {
 
   private static final String ENTRIES =
-      "select id, title, room, starts_at, ends_at, author_id from team_calendar_entries";
+      "select id, title, room, starts_at, ends_at, author_id, personal, reminder_minutes_before from team_calendar_entries";
 
   private final JdbcClient jdbc;
   private final OrganizationMembershipClient organizations;
@@ -30,15 +30,23 @@ class CalendarService {
       String user,
       LocalDateTime from,
       LocalDateTime to,
+      CalendarController.Scope scope,
       String authorization,
       String requestId) {
     organizations.requireMember(org, user, authorization, requestId);
     requirePeriod(from, to);
     return jdbc.sql(
-            ENTRIES + " where org_id = ? and starts_at < ? and ends_at > ? order by starts_at, id")
-        .param(org)
-        .param(to)
-        .param(from)
+            ENTRIES
+                + """
+             where org_id = :org and starts_at < :stop and ends_at > :start
+             and personal = :personal and (not personal or author_id = :user)
+             order by starts_at, id
+            """)
+        .param("org", org)
+        .param("stop", to)
+        .param("start", from)
+        .param("personal", scope == CalendarController.Scope.PERSONAL)
+        .param("user", user)
         .query(Entry.class)
         .list();
   }
@@ -57,14 +65,26 @@ class CalendarService {
     LocalDateTime starts = CalendarController.koreaTime(input.startsAt());
     LocalDateTime ends = CalendarController.koreaTime(input.endsAt());
     requirePeriod(starts, ends);
-    String author = id == null ? user : writableEntry(org, user, id, role).authorId();
+    Entry previous = id == null ? null : writableEntry(org, user, id, role);
+    String author = previous == null ? user : previous.authorId();
+    boolean personal =
+        input.scope() == null
+            ? previous != null && previous.personal()
+            : input.scope() == CalendarController.Scope.PERSONAL;
+    if (previous != null && personal != previous.personal() && !author.equals(user)) {
+      throw new ApiException(HttpStatus.FORBIDDEN, "FORBIDDEN", "작성자만 일정 공개 범위를 바꿀 수 있습니다.");
+    }
+    int reminder = reminderMinutes(input.reminderMinutesBefore(), room, personal, previous);
+    LocalDateTime remindAt = reminder == 0 ? null : starts.minusMinutes(reminder);
     try {
       if (id == null) {
         id =
             jdbc.sql(
                     """
-            insert into team_calendar_entries (org_id, title, room, starts_at, ends_at, author_id)
-            values (?, ?, ?, ?, ?, ?) returning id
+            insert into team_calendar_entries
+                (org_id, title, room, starts_at, ends_at, author_id, personal,
+                 reminder_minutes_before, remind_at)
+            values (?, ?, ?, ?, ?, ?, ?, ?, ?) returning id
             """)
                 .param(org)
                 .param(title)
@@ -72,19 +92,27 @@ class CalendarService {
                 .param(starts)
                 .param(ends)
                 .param(author)
+                .param(personal)
+                .param(reminder)
+                .param(remindAt)
                 .query(Long.class)
                 .single();
       } else {
         requireUpdated(
             jdbc.sql(
                     """
-            update team_calendar_entries set title = ?, room = ?, starts_at = ?, ends_at = ?
+            update team_calendar_entries
+            set title = ?, room = ?, starts_at = ?, ends_at = ?, personal = ?,
+                reminder_minutes_before = ?, remind_at = ?
             where org_id = ? and id = ?
             """)
                 .param(title)
                 .param(room)
                 .param(starts)
                 .param(ends)
+                .param(personal)
+                .param(reminder)
+                .param(remindAt)
                 .param(org)
                 .param(id)
                 .update());
@@ -96,7 +124,7 @@ class CalendarService {
       }
       throw error;
     }
-    return new Entry(id, title, room, starts, ends, author);
+    return new Entry(id, title, room, starts, ends, author, personal, reminder);
   }
 
   @Transactional
@@ -112,9 +140,12 @@ class CalendarService {
 
   private Entry writableEntry(long org, String user, long id, String role) {
     Entry entry =
-        jdbc.sql(ENTRIES + " where org_id = ? and id = ? for update")
+        jdbc.sql(
+                ENTRIES
+                    + " where org_id = ? and id = ? and (not personal or author_id = ?) for update")
             .param(org)
             .param(id)
+            .param(user)
             .query(Entry.class)
             .optional()
             .orElseThrow(CalendarService::notFound);
@@ -122,6 +153,25 @@ class CalendarService {
       throw new ApiException(HttpStatus.FORBIDDEN, "FORBIDDEN", "작성자 또는 조직 소유자만 수정할 수 있습니다.");
     }
     return entry;
+  }
+
+  static int reminderMinutes(Integer input, String room, boolean personal, Entry previous) {
+    if (personal && !room.isEmpty()) {
+      throw badRequest("회의실 예약은 팀 일정에만 만들 수 있습니다.");
+    }
+    if (input != null && input < 0) {
+      throw badRequest("알림 시각은 0분 이상이어야 합니다.");
+    }
+    if (room.isEmpty()) {
+      if (input != null && input != 0) {
+        throw badRequest("회의실 예약에서 알림을 설정할 수 있습니다.");
+      }
+      return 0;
+    }
+    if (input != null) {
+      return input;
+    }
+    return previous == null || previous.room().isEmpty() ? 10 : previous.reminderMinutesBefore();
   }
 
   private static void requireUpdated(int count) {
@@ -172,5 +222,7 @@ class CalendarService {
       String room,
       LocalDateTime startsAt,
       LocalDateTime endsAt,
-      String authorId) {}
+      String authorId,
+      boolean personal,
+      int reminderMinutesBefore) {}
 }

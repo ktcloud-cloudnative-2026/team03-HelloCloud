@@ -39,10 +39,11 @@ class CalendarController {
       @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization,
       @RequestHeader(name = "X-Request-Id", required = false) String requestId,
       @PathVariable long orgId,
+      @RequestParam(defaultValue = "TEAM") Scope scope,
       @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) OffsetDateTime from,
       @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) OffsetDateTime to) {
     return work
-        .calendar(orgId, user.id(), koreaTime(from), koreaTime(to), authorization, requestId)
+        .calendar(orgId, user.id(), koreaTime(from), koreaTime(to), scope, authorization, requestId)
         .stream()
         .map(CalendarResponse::from)
         .toList();
@@ -83,14 +84,32 @@ class CalendarController {
     work.deleteEntry(orgId, user.id(), id, authorization, requestId);
   }
 
-  record EntryInput(String title, String room, OffsetDateTime startsAt, OffsetDateTime endsAt) {}
+  enum Scope {
+    TEAM,
+    PERSONAL
+  }
+
+  record EntryInput(
+      String title,
+      String room,
+      OffsetDateTime startsAt,
+      OffsetDateTime endsAt,
+      Scope scope,
+      Integer reminderMinutesBefore) {}
 
   static LocalDateTime koreaTime(OffsetDateTime value) {
     return value == null ? null : value.atZoneSameInstant(KOREA).toLocalDateTime();
   }
 
   record CalendarResponse(
-      String id, String title, String room, String startsAt, String endsAt, String authorId) {
+      String id,
+      String title,
+      String room,
+      String startsAt,
+      String endsAt,
+      String authorId,
+      Scope scope,
+      int reminderMinutesBefore) {
     static CalendarResponse from(CalendarService.Entry entry) {
       return new CalendarResponse(
           Long.toString(entry.id()),
@@ -98,7 +117,9 @@ class CalendarController {
           entry.room(),
           ApiTime.format(entry.startsAt().atZone(KOREA).toInstant()),
           ApiTime.format(entry.endsAt().atZone(KOREA).toInstant()),
-          entry.authorId());
+          entry.authorId(),
+          entry.personal() ? Scope.PERSONAL : Scope.TEAM,
+          entry.reminderMinutesBefore());
     }
   }
 }

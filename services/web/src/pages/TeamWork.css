@@ -43,3 +43,21 @@
 @media (max-width: 700px) {
   .team-work-board { grid-template-columns: 1fr; }
 }
+
+.team-work-timeline li {
+  display: grid;
+  gap: .4rem;
+}
+
+.team-work-timeline-track {
+  min-height: .7rem;
+  background: #dbe4ee;
+  border-radius: .4rem;
+}
+
+.team-work-timeline-bar {
+  min-width: 2px;
+  min-height: .7rem;
+  background: #2563eb;
+  border-radius: .4rem;
+}

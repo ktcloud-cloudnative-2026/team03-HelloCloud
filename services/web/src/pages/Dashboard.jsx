@@ -1,8 +1,9 @@
 
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import FileManager from './FileManager'
 import ChatPage from './ChatPage'
 import TeamWork from './TeamWork'
+import NotificationsPage from './NotificationsPage'
 import { apiRequest } from '../api/client'
 import { getMe } from '../api/users'
 import { logout } from '../auth/keycloak'
@@ -16,6 +17,9 @@ import { relativeTime } from './dashboard/activity'
 import { useDashboardData } from './dashboard/useDashboardData'
 import { menuItems, menuLabel } from './dashboardMenu'
 import './Dashboard.css'
+
+const DocumentsPage = lazy(() => import('./DocumentsPage'))
+const MeetingsPage = lazy(() => import('./MeetingsPage'))
 
 const summaryItems = [
   { id: 'members', label: '조직 멤버', icon: 'users', tone: 'green' },
@@ -39,6 +43,7 @@ function Dashboard({ organization, onBack, onLeave, onRename }) {
   const [nameError, setNameError] = useState('')
   const [renaming, setRenaming] = useState(false)
   const [activeMenu, setActiveMenu] = useState('dashboard')
+  const [chatSource, setChatSource] = useState(null)
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [inviteOpen, setInviteOpen] = useState(false)
   const [me, setMe] = useState(null)
@@ -79,6 +84,7 @@ function Dashboard({ organization, onBack, onLeave, onRename }) {
   }, [])
 
   const handleMenuClick = (id) => {
+    setChatSource(null)
     setActiveMenu(id)
     setSidebarOpen(false)
   }
@@ -340,7 +346,17 @@ function Dashboard({ organization, onBack, onLeave, onRename }) {
           ) : activeMenu === 'files' ? (
             <FileManager key={organization.id} orgId={organization.id} organizationRole={organization.role} />
           ) : activeMenu === 'chat' ? (
-            <ChatPage key={organization.id} organization={organization} />
+            <ChatPage key={organization.id} organization={organization} initialSource={chatSource} />
+          ) : activeMenu === 'notifications' ? (
+            <NotificationsPage key={organization.id} orgId={organization.id} />
+          ) : activeMenu === 'meetings' ? (
+            <Suspense fallback={<p role="status">불러오는 중…</p>}>
+              <MeetingsPage key={organization.id} orgId={organization.id} userId={me?.id} owner={organization.role === 'OWNER'} />
+            </Suspense>
+          ) : activeMenu === 'documents' ? (
+            <Suspense fallback={<p role="status">불러오는 중…</p>}>
+              <DocumentsPage key={organization.id} orgId={organization.id} userId={me?.id} owner={organization.role === 'OWNER'} />
+            </Suspense>
           ) : activeMenu === 'members' ? (
             <MemberList key={me?.displayName} organization={organization} onLeave={onLeave} />
           ) : (
@@ -348,6 +364,10 @@ function Dashboard({ organization, onBack, onLeave, onRename }) {
               key={`${organization.id}:${activeMenu}`}
               orgId={organization.id}
               calendar={activeMenu === 'calendar'}
+              onOpenSource={(source) => {
+                setChatSource(source)
+                setActiveMenu('chat')
+              }}
               userId={me?.id}
               owner={organization.role === 'OWNER'}
             />

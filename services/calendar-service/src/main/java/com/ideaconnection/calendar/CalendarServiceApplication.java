@@ -7,6 +7,7 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.context.annotation.Bean;
 import tools.jackson.databind.ObjectMapper;
 
+@org.springframework.scheduling.annotation.EnableScheduling
 @SpringBootApplication
 public class CalendarServiceApplication {
 

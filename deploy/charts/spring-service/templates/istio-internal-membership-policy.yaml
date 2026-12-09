@@ -17,6 +17,9 @@ spec:
               - {{ printf "%s/chat-service" .Release.Namespace | quote }}
               - {{ printf "%s/board-service" .Release.Namespace | quote }}
               - {{ printf "%s/calendar-service" .Release.Namespace | quote }}
+              - {{ printf "%s/notification-service" .Release.Namespace | quote }}
+              - {{ printf "%s/document-service" .Release.Namespace | quote }}
+              - {{ printf "%s/meeting-service" .Release.Namespace | quote }}
       to:
         - operation:
             ports: [{{ .Values.containerPort | toString | quote }}]
@@ -38,4 +41,14 @@ spec:
               - /internal/*
             notPaths:
               - /internal/users/orgs/{*}/members/{*}
+              - /internal/users/orgs/{*}/notification-recipients/{*}
+    - from:
+        - source:
+            notServiceAccounts:
+              - {{ printf "%s/notification-service" .Release.Namespace | quote }}
+      to:
+        - operation:
+            ports: [{{ .Values.containerPort | toString | quote }}]
+            paths:
+              - /internal/users/orgs/{*}/notification-recipients/{*}
 {{- end }}
