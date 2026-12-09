@@ -288,8 +288,9 @@ export class ChatController {
     @Res({ passthrough: true }) response: Response,
   ) {
     const { message } = await this.authenticateForMessage(authorization, messageId);
-    const root = process.env.BOARD_SERVICE_URL || 'http://board-service';
-    const url = `${root}/internal/boards/${encodeURIComponent(message.orgId)}/cards`;
+    const root = process.env.BOARD_SERVICE_URL;
+    if (!root) throw new ServiceUnavailableException('칸반 서비스 연결을 준비 중입니다.');
+    const url = new URL(`/internal/boards/${encodeURIComponent(message.orgId)}/cards`, root);
     const headers = { authorization, 'content-type': 'application/json', ...(requestId ? { 'x-request-id': requestId } : {}) };
     const body = JSON.stringify({
       sourceMessageId: messageId,

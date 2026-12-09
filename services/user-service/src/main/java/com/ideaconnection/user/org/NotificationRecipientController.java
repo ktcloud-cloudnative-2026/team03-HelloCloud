@@ -11,7 +11,6 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
-import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.web.bind.annotation.*;
@@ -53,7 +52,6 @@ class NotificationRecipientController {
     @Order(1)
     SecurityFilterChain notificationRecipientEndpoint(HttpSecurity http) throws Exception {
       return http.securityMatcher("/internal/users/orgs/*/notification-recipients/*")
-          .csrf(AbstractHttpConfigurer::disable)
           .sessionManagement(
               session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
           .authorizeHttpRequests(requests -> requests.anyRequest().permitAll())

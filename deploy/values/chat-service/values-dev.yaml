@@ -4,6 +4,8 @@ replicaCount: 2
 extraEnv:
   - name: OIDC_ALLOWED_CLIENTS
     value: hellocloud-web,k6-loadtest
+  - name: BOARD_SERVICE_URL
+    value: http://board-service
   - name: CHAT_ALERT_TOKEN
     valueFrom:
       secretKeyRef:
