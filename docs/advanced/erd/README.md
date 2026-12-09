@@ -1,24 +1,23 @@
-# ERD (심화 프로젝트용 보관본)
+# 심화 프로젝트 ERD
 
-[← README](../../../README.md)
+[← API 명세](../api/) · [README](../../../README.md)
 
-> 처음 세운 전체 범위의 ERD입니다. 기본 프로젝트는 2026-11-10에 범위를 유저 서비스, 메신저, 파일 공유로 줄였습니다. 이 폴더는 심화 프로젝트에서 다시 쓰기 위해 고치지 않고 남겨 둡니다. 지금 쓰는 문서는 [기본 프로젝트 ERD](../../erd/)입니다.
+> 심화 프로젝트의 ERD입니다. 기존 서비스(user · chat · file)는 [기본 프로젝트 ERD](../../erd/)가 원본이고, 여기에는 심화에서 바뀌는 부분만 적습니다. 신규 서비스 5개는 이 폴더가 원본입니다.
 
 서비스마다 자기 DB를 가집니다. 다른 서비스의 DB는 직접 읽지 않고 API를 호출합니다.
 
-| 서비스 | DB | 파일 |
-|---|---|---|
-| user | MySQL | [user.md](user.md) |
-| chat | MongoDB | [chat.md](chat.md) |
-| file | MySQL | [file.md](file.md) |
-| calendar | PostgreSQL | [calendar.md](calendar.md) |
-| notification | MySQL | [notification.md](notification.md) |
-| board | MySQL | [board.md](board.md) |
-| meeting | PostgreSQL | [meeting.md](meeting.md) |
-| document | MongoDB | [document.md](document.md) |
+| 서비스 | DB | 상태 | 파일 |
+|---|---|---|---|
+| user | MySQL | 운영 중, 변경분만 | [user.md](user.md) |
+| chat | MongoDB | 운영 중, 변경분만 | [chat.md](chat.md) |
+| file | MySQL | 운영 중, 변경 없음 | [file.md](file.md) |
+| board | MySQL | 신규 | [board.md](board.md) |
+| calendar | PostgreSQL | 신규 | [calendar.md](calendar.md) |
+| notification | MySQL | 신규 | [notification.md](notification.md) |
+| meeting | PostgreSQL | 신규 | [meeting.md](meeting.md) |
+| document | MongoDB | 신규 | [document.md](document.md) |
 
 - MySQL · PostgreSQL은 Mermaid 그림으로, MongoDB는 문서 구조 예시로 씁니다. GitHub에서 바로 그림으로 보입니다
-- 원본은 노션의 서비스별 ERD · API 페이지입니다. 바꿀 때는 노션과 이 폴더를 함께 고칩니다
 - 테이블 변경 방법과 시드 데이터는 담당자가 구현하면서 정하고 이유를 PR에 적습니다
 
 ## 데이터 규칙

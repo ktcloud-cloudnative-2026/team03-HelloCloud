@@ -5,7 +5,7 @@ extraEnv:
   - name: OIDC_ALLOWED_CLIENTS
     value: hellocloud-web,k6-loadtest
 image:
-  tag: "d48ca96"
+  tag: "ab325c9"
 serviceAccount:
   create: true
 istioSidecarInjection: true

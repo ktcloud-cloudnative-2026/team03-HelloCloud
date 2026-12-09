@@ -21,7 +21,8 @@
 | 머지 방식 | Squash merge(커밋을 하나로 묶어 합치기)만 쓸 수 있습니다 |
 | 머지한 브랜치 | GitHub에서 자동으로 지워집니다 |
 | 리뷰 | 선택입니다. 승인 없이도 머지할 수 있습니다 |
-| CI(자동 검사) | 머지 조건이 아닙니다. GitHub Actions가 PR마다 deploy 검사와 바뀐 서비스의 테스트 · 빌드 · 보안 검사를 돌립니다 |
+| CI(자동 검사) | GitHub Actions가 PR마다 deploy 검사와 바뀐 서비스의 테스트 · 빌드 · 보안 검사를 돌립니다. 이 검사들은 머지 조건이 아닙니다 |
+| 필수 상태 검사 | `SonarQube file-service`, `SonarQube user-service`, `SonarQube chat-service`, `SonarQube web`이 모두 통과해야 머지할 수 있습니다. 각 검사는 해당 서비스에 영향이 없는 PR과 fork · Dependabot PR에서 분석을 건너뛰고 통과로 표시됩니다. 브랜치가 최신 `main`보다 뒤처져 있으면 Update branch로 맞춘 뒤 검사를 다시 통과해야 합니다. SonarQube Cloud 장애나 토큰 만료로 막히면 팀장에게 알려 필수 검사에서 잠시 뺍니다 |
 
 관리자 계정에는 이 제한이 적용되지 않는 설정이지만, 관리자도 똑같이 PR로 작업합니다.
 
@@ -53,6 +54,12 @@ type은 변경의 종류를 나타냅니다.
 | `test` | 테스트 |
 | `ci` | 자동 검사와 빌드 설정 |
 | `chore` | 그 밖의 잡일 |
+
+### Trivy 검사
+
+변경된 서비스의 이미지에서 수정 버전이 있는 HIGH 이상 취약점이 발견되면 PR 검사와 `main`의 이미지 게시 작업이 실패합니다. 예외가 필요하면 `.trivyignore`에 취약점 ID, 제외 사유와 만료일(`exp:YYYY-MM-DD`)을 적고 PR 리뷰를 받습니다.
+
+Dockerfile과 dev · prod의 Helm 렌더링 결과에서 발견된 HIGH 이상 설정 문제는 PR 로그에 기록합니다. 기존 문제를 정리한 뒤 검사 실패 기준에 포함합니다.
 
 ## 2. 코드 작성
 

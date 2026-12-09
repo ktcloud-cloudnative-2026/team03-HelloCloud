@@ -1,0 +1,94 @@
+name: SonarQube (file-service)
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+    paths:
+      - 'services/**'
+      - '.github/workflows/sonarqube-file-service.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sonar-file-service-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  file-service:
+    name: SonarQube file-service
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      SONAR_ORGANIZATION: ${{ vars.SONAR_ORGANIZATION }}
+      SONAR_FILE_SERVICE_PROJECT_KEY: ${{ vars.SONAR_FILE_SERVICE_PROJECT_KEY }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+
+      # Keep the job present on every PR so it can be used as a required check.
+      - name: Select file-service analysis
+        id: scope
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_REPOSITORY: ${{ github.event.pull_request.head.repo.full_name }}
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+        shell: bash
+        run: |
+          if [[ "$EVENT" == pull_request ]]; then
+            files=$(git diff --name-only "$BASE_SHA...HEAD")
+            if ! grep -qE '^(services/(file-service/|libs/|gradle/|config/|build\.gradle$|settings\.gradle$|gradle\.properties$|gradlew(\.bat)?$)|\.github/workflows/sonarqube-file-service\.yml$)' <<< "$files"; then
+              echo "::notice::No file-service analysis inputs changed."
+              exit 0
+            fi
+            if [[ "$HEAD_REPOSITORY" != "$GITHUB_REPOSITORY" || "$PR_AUTHOR" == 'dependabot[bot]' || "$GITHUB_ACTOR" == 'dependabot[bot]' ]]; then
+              echo "::notice::SonarQube analysis skipped because GitHub does not provide this PR with the repository secret."
+              exit 0
+            fi
+          fi
+          echo "analyze=true" >> "$GITHUB_OUTPUT"
+
+      - name: Check SonarQube configuration
+        if: steps.scope.outputs.analyze == 'true'
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        run: |
+          : "${SONAR_TOKEN:?SONAR_TOKEN is unavailable}"
+          : "${SONAR_ORGANIZATION:?SONAR_ORGANIZATION is missing}"
+          : "${SONAR_FILE_SERVICE_PROJECT_KEY:?SONAR_FILE_SERVICE_PROJECT_KEY is missing}"
+
+      - name: Compile and test file-service
+        if: steps.scope.outputs.analyze == 'true'
+        working-directory: services
+        run: |
+          export JAVA_HOME="${JAVA_HOME_17_X64:?Java 17 is unavailable}"
+          ./gradlew :file-service:prepareSonar --no-daemon
+          echo "SONAR_JAVA_JDK_HOME=$JAVA_HOME" >> "$GITHUB_ENV"
+
+      - name: Analyze file-service and wait for the Quality Gate
+        if: steps.scope.outputs.analyze == 'true'
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
+        with:
+          projectBaseDir: services/file-service
+          args: >
+            -Dsonar.organization=${{ env.SONAR_ORGANIZATION }}
+            -Dsonar.projectKey=${{ env.SONAR_FILE_SERVICE_PROJECT_KEY }}
+            -Dsonar.java.jdkHome=${{ env.SONAR_JAVA_JDK_HOME }}
+            -Dsonar.java.source=17
+            -Dsonar.sources=src/main/java
+            -Dsonar.tests=src/test/java
+            -Dsonar.java.binaries=build/classes/java/main
+            -Dsonar.java.test.binaries=build/classes/java/test
+            -Dsonar.java.libraries=build/sonar-classpath/main/*.jar
+            -Dsonar.java.test.libraries=build/sonar-classpath/test/*.jar
+            -Dsonar.coverage.jacoco.xmlReportPaths=build/reports/jacoco/test/jacocoTestReport.xml
+            -Dsonar.junit.reportPaths=build/test-results/test
+            -Dsonar.qualitygate.wait=true

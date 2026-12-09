@@ -816,6 +816,42 @@ prod Prometheus가 prod DB VM(`t4-prod-db`, 10.10.24.20)의 상태를 읽게 exp
    `docker compose logs redis-exporter | grep -i noperm`이 비어 있어야 합니다
 6. **Prometheus 연결** — `values/monitoring/values-prod.yaml`의 `additionalScrapeConfigs`(`vm=t4-prod-db`)를 머지하고 monitoring-prod를 동기화합니다(확인받고)
 
+## 부하 발생기 VM (node-exporter, #309)
+
+SC-01 기준 성능 측정(#303)은 클러스터 밖 별도 VM(`t3-loadgen`, 10.10.24.40, 2코어 · 3.8Gi)에서 k6를 돌립니다.
+측정 중 이 VM이 먼저 한계에 닿으면 서비스가 아니라 측정 도구가 느린 것이라, VM 자원을 dev Grafana에서 같은 시간대로 봅니다.
+DB VM과 같은 node-exporter 이미지 · 메모리 상한을 쓰고, 비밀번호가 필요 없어 `.env`는 없습니다.
+
+- 접속: `ssh -J t4-bastion lab@10.10.24.40` (bastion 경유)
+- 파일: `/opt/exporters/compose.yaml`, 묶음 이름 `loadgen-exporters`
+- 메모리: 상한 64MB. 2026-12-09 실사용 약 5MiB
+
+1. **compose.yaml (부하 발생기 VM에서)**
+   ```bash
+   sudo mkdir -p /opt/exporters && sudo chown lab:lab /opt/exporters && cd /opt/exporters
+   cat > compose.yaml <<'EOF'
+   name: loadgen-exporters
+
+   services:
+     node-exporter:
+       image: prom/node-exporter:v1.12.1
+       restart: unless-stopped
+       network_mode: host
+       pid: host
+       mem_limit: 64m
+       volumes:
+         - /:/host:ro,rslave
+       command:
+         - --path.rootfs=/host
+         - --web.listen-address=10.10.24.40:9100
+   EOF
+   ```
+2. **실행** — `docker compose up -d`. k6 컨테이너와는 다른 묶음이라 서로 건드리지 않습니다
+   - 확인: `docker compose ps`가 Up, `docker stats --no-stream`이 64MiB 안쪽
+3. **클러스터에서 확인 (dev cp에서)** — `curl -s http://10.10.24.40:9100/metrics | grep -c '^node_'`가 수백 줄
+4. **Prometheus 연결** — `values/monitoring/values-dev.yaml`의 `additionalScrapeConfigs`(`job: loadgen-node`, `vm=t3-loadgen`)를 머지하고
+   monitoring-dev를 동기화합니다(확인받고). 「HelloCloud 부하 테스트」 대시보드 맨 아래 "부하 발생기 VM" 줄에 CPU · 메모리 · 네트워크가 보입니다
+
 ## SSH 접속
 
 내 PC에서 bastion을 거쳐 각 VM에 접속합니다. 설정은 [ssh_config.example](ssh_config.example)을 `~/.ssh/config`에 붙여 넣고 `<...>`를 채웁니다. bastion 주소·포트는 팀 채널에서 받습니다.

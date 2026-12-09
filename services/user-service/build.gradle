@@ -19,3 +19,5 @@ dependencies {
     testImplementation 'org.springframework.boot:spring-boot-starter-micrometer-metrics-test'
     testImplementation 'org.testcontainers:testcontainers-mysql'
 }
+
+apply from: rootProject.file('gradle/sonar-java.gradle')

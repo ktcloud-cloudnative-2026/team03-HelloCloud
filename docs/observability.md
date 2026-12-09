@@ -23,10 +23,10 @@ chat(NestJS) 모두 같은 이름으로 씁니다. Prometheus가 숫자를 가�
 
 | 지표 | 이름(Prometheus) | 대시보드 |
 |---|---|---|
-| 요청 수 | `sum by (job)(rate(http_server_requests_seconds_count{uri!="/metrics", uri!~"/health.*"}[5m]))` | Explore |
-| 에러율 | 위 식에 `status=~"5.."`를 더한 값 ÷ 위 식. 5xx가 없으면 No data | Explore |
-| 응답 시간(p95) | `histogram_quantile(0.95, sum by (job, le)(rate(http_server_requests_seconds_bucket{uri!="/metrics", uri!~"/health.*"}[5m])))` (아래) | Explore |
-| CPU · 메모리 · 재시작 수 | CPU: `sum by (pod)(rate(container_cpu_usage_seconds_total{namespace="ideaconnection-dev", container!=""}[5m]))` (누적값이라 `rate()`로 초당 사용량을 봅니다). 메모리: `container_memory_working_set_bytes`. 재시작: `kube_pod_container_status_restarts_total` | 기본 대시보드 Kubernetes / Compute Resources / Namespace (Pods) |
+| 요청 수 | `sum by (job)(rate(http_server_requests_seconds_count{uri!="/metrics", uri!~"/health.*"}[5m]))` | IdeaConnection 서비스 |
+| 에러율 | 위 식에 `status=~"5.."`를 더한 값 ÷ 위 식. 5xx가 없으면 시계열이 없어 `or (위 식) * 0`으로 0을 채움(8장) | IdeaConnection 서비스 |
+| 응답 시간(p95) | `histogram_quantile(0.95, sum by (job, le)(rate(http_server_requests_seconds_bucket{uri!="/metrics", uri!~"/health.*"}[5m])))` (아래) | IdeaConnection 서비스 |
+| CPU · 메모리 · 재시작 수 | CPU: `sum by (pod)(rate(container_cpu_usage_seconds_total{namespace="ideaconnection-dev", container!=""}[5m]))` (누적값이라 `rate()`로 초당 사용량을 봅니다). 메모리: `container_memory_working_set_bytes`. 재시작: `kube_pod_container_status_restarts_total` | IdeaConnection 서비스 (기본 대시보드 Kubernetes / Compute Resources / Namespace (Pods)도 가능) |
 
 - p95: Spring은 기본으로 응답 시간을 구간별로 세지 않아 `_bucket`이 없습니다. 그래서 user, file의
   `application.yaml`에 `management.metrics.distribution.percentiles-histogram`을 켰습니다(#124).
@@ -609,3 +609,82 @@ US-07의 수용 기준은 재연결 후 놓친 메시지가 순서대로 누락 
 하나만 지정하며 전체 selector 삭제·강제 삭제·노드 drain은 사용하지 않습니다.
 Redis 중지 전 같은 서버의 복구 명령을 준비하고, 예상 밖 영향이 있으면 즉시 재시작합니다.
 실시간 발표 장애 주입은 팀과 별도 결정하며 확인한 결과와 한계만 설명합니다.
+
+## 8. SLI · SLO (심화 S1, #282)
+
+> SLI는 "무엇을 잴지", SLO는 "얼마면 정상인지"입니다. 목표값은 기본 프로젝트 측정값으로 잡은 **초안**이고,
+> 심화 S1 기준 성능 측정(호윤) 결과가 나오면 다시 정합니다. S2 경보 정책과 S3 SLO 검증은 이 표를 기준으로 합니다.
+
+### 현황 (2026-12-07, prod)
+
+| 항목 | 상태 |
+|---|---|
+| 직접 만든 경보 | `IdeaConnectionHighErrorRate` 1개 (Discord 연결) |
+| 차트 기본 경보 | 약 30개 묶음. `KubePodCrashLooping` 등이 있지만 Discord로 가지 않음 (`ideaconnection-discord.yaml`의 alertname 조건이 `=`) |
+| 저장된 대시보드 | 차트 기본 대시보드만 있음. 앱 · DB VM 대시보드 없음 → #283 (12/8 dev · prod 반영) |
+| 지표 보관 | `retention: 3d` (prod Prometheus) → 12/9 `7d`로 늘림 (#298) |
+
+### SLI · SLO 초안
+
+| 대상 | SLI (무엇을 잴지) | SLO 초안 | 근거 (기본 프로젝트) |
+|---|---|---|---|
+| user · file · chat | 가용성: 5xx가 아닌 요청 비율 | 99.5% 이상 | 부하 200명에서 에러율 최대 0.0013% |
+| user · file | 지연: 응답 시간 p95 | 500ms 이하 | 성공 기준, 측정 94ms |
+| chat | 다른 파드 사용자 메시지 전달 시간 | 1초 이하 | 성공 기준, 측정 p95 3ms |
+| user · file · chat | 권한 회수: 탈퇴 후 첫 403까지 | 5초 이하 | 성공 기준, 측정 최대 43ms |
+| DB VM | MySQL · MongoDB · Redis 연결 상태 | 99.5% 이상 | exporter 4개 수집 중 |
+
+### 계산식 (Prometheus)
+
+가용성과 지연은 [1장](#1-공통-지표-모든-서비스--골든-시그널-지연--트래픽--에러--포화)과 같은 지표를 씁니다.
+
+```promql
+# 가용성: 5xx가 아닌 요청 비율 (서비스별, 최근 1일)
+# 5xx가 한 번도 없으면 5xx 시계열이 아예 생기지 않아 결과가 "No data"가 된다.
+# 그래서 5xx 쪽이 비면 같은 서비스의 전체 요청 × 0(= 에러 0건)으로 채운다(`or`)
+1 - (
+  (
+    sum by (job)(rate(http_server_requests_seconds_count{namespace="ideaconnection-prod", status=~"5..", uri!="/metrics", uri!~"/health.*"}[1d]))
+    or
+    sum by (job)(rate(http_server_requests_seconds_count{namespace="ideaconnection-prod", uri!="/metrics", uri!~"/health.*"}[1d])) * 0
+  )
+  /
+  sum by (job)(rate(http_server_requests_seconds_count{namespace="ideaconnection-prod", uri!="/metrics", uri!~"/health.*"}[1d]))
+)
+
+# 지연: p95 (서비스별, 최근 5분)
+histogram_quantile(0.95, sum by (job, le)(rate(http_server_requests_seconds_bucket{namespace="ideaconnection-prod", uri!="/metrics", uri!~"/health.*"}[5m])))
+
+# DB 연결 상태 — 지금 값 (1 = 정상, 0 = 연결 실패). 대시보드 · 경보용
+mysql_up{job="db-vm-mysql"}
+mongodb_up{job="db-vm-mongodb"}
+redis_up{job="db-vm-redis"}
+
+# DB 연결 상태 — 기간 비율 (최근 1일 중 연결된 비율). SLO 99.5% 판정용
+avg_over_time(mysql_up{job="db-vm-mysql"}[1d])
+avg_over_time(mongodb_up{job="db-vm-mongodb"}[1d])
+avg_over_time(redis_up{job="db-vm-redis"}[1d])
+```
+
+- chat 전달 시간과 권한 회수는 Prometheus 지표가 없어 측정 스크립트(6장 · 2장)로 잽니다.
+
+### 지표가 없는 구간과 실제 장애 구분
+
+| 상황 | Prometheus에 남는 것 | SLO 계산 |
+|---|---|---|
+| 계획된 종료 (수업 VM 야간 꺼짐) | Prometheus도 같이 꺼져 **기록 자체가 없음** | `rate()` · `avg_over_time()`이 빈 구간을 빼고 계산 → **장애로 세지 않음** |
+| 실제 장애 (Prometheus는 살아 있음) | 5xx 응답, exporter의 `*_up = 0`, 대상의 `up = 0`이 **기록됨** | **장애로 셈** |
+| Prometheus까지 멈춘 장애 | 계획된 종료처럼 기록이 비어 버림 | 자동으로는 구분 안 됨 → 런북 · 장애 기록에 시간을 남기고 따로 반영 |
+
+- 12/8 10:29 dev cp 메모리 부족 때는 API 서버가 멈췄지만 Prometheus는 워커에서 돌고 있었습니다. 이때 수집이 이어졌는지는 S3 장애 탐지 훈련(OB-05)에서 확인합니다.
+- 계획된 종료 · 장애 시간은 Grafana 주석(annotation)으로 대시보드에 표시하는 방안을 S2 경보 정책에서 정합니다.
+
+### 정할 것
+
+- **SLO 기간:** 30일 SLO는 디스크(Prometheus PVC 5Gi · 상한 4GB)에 담을 수 없어 **에러 예산 기간을 7일**로 정했습니다(12/8, #298).
+  보관도 3일에서 7일로 늘렸습니다(12/9). 3일치가 약 392MB라 7일은 약 0.9GB입니다.
+- **측정 시간:** 수업용 VM은 야간에 꺼져 그 시간에는 지표가 없습니다(12/7 19:00 ~ 12/8 09:04, `up{job="apiserver"}`와
+  DB `*_up`이 같은 구간에서 빔). 꺼진 시간을 장애로 세지 않도록 SLO는 서버 가동 시간 기준으로 계산합니다.
+  위 가용성 식은 `rate()`라 데이터가 없는 구간을 자동으로 뺍니다. 위 "지표가 없는 구간과 실제 장애 구분" 참고.
+- **목표값 확정:** S1 기준 성능 측정 결과를 받은 뒤 확정합니다.
+- **경보 연결:** 지연 · DB 연결 · 에러 버짓 경보는 S2 경보 정책에서 만듭니다.

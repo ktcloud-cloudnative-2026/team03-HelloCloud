@@ -6,6 +6,7 @@ namespace: monitoring
 resources:
   - ideaconnection-discord.yaml
   - ideaconnection-error-rate.yaml
+  - ../dashboards
 configMapGenerator:
   - name: grafana-dashboard-hellocloud-loadtest
     files:
