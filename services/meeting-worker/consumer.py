@@ -1,3 +1,4 @@
+import argparse
 import logging
 import os
 from pathlib import Path
@@ -21,8 +22,9 @@ GROUP = "whisper"
 
 def process(model, s3, storage_bucket, payload):
     meeting_id = UUID(payload["meetingId"])
-    key = f"meeting-audio/idcn-{meeting_id}.mp4"
-    if payload["audioPath"] != key:
+    key = payload["audioPath"]
+    prefix = f"meeting-audio/idcn-{meeting_id}"
+    if key not in (f"{prefix}.ogg", f"{prefix}.mp4"):
         raise ValueError("Recording key does not match meeting ID")
     with connect(os.environ["DB_URL"], autocommit=True) as db:
         acquired = db.execute(
@@ -52,7 +54,7 @@ def process(model, s3, storage_bucket, payload):
         )
         try:
             with TemporaryDirectory(prefix="meeting-audio-") as directory:
-                path = Path(directory, "audio.mp4")
+                path = Path(directory, Path(key).name)
                 contents = s3.get_object(Bucket=storage_bucket, Key=key)
                 with path.open("wb") as audio, contents["Body"] as stream:
                     copyfileobj(stream, audio, length=1024 * 1024)
@@ -74,7 +76,7 @@ def process(model, s3, storage_bucket, payload):
     return True
 
 
-def main():
+def main(once=False):
     logging.basicConfig(level=logging.INFO)
     queue = Redis.from_url(os.environ["REDIS_URL"], decode_responses=True, socket_timeout=8)
     try:
@@ -103,6 +105,8 @@ def main():
             try:
                 if process(model, s3, bucket, payload):
                     queue.xack(STREAM, GROUP, message_id)
+                    if once:
+                        return
             except (KeyError, ValueError):
                 logging.warning("Discarding malformed meeting audio task")
                 queue.xack(STREAM, GROUP, message_id)
@@ -115,4 +119,6 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser(description="Process queued meeting recordings")
+    parser.add_argument("--once", action="store_true", help="Exit after acknowledging one recording")
+    main(once=parser.parse_args().once)

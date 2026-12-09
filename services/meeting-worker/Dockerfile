@@ -20,7 +20,10 @@ snapshot_download(
 PY
 
 FROM dependencies AS test
-COPY whisper_worker.py test_whisper_worker.py ./
+COPY integration-requirements.lock ./
+RUN pip install --no-cache-dir --disable-pip-version-check --only-binary=:all: -r integration-requirements.lock \
+    && pip check
+COPY consumer.py whisper_worker.py test_consumer.py test_whisper_worker.py ./
 RUN python -m unittest -v
 
 FROM dependencies AS runtime

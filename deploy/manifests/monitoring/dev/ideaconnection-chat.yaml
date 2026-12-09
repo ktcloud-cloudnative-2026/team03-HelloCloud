@@ -1,0 +1,33 @@
+apiVersion: monitoring.coreos.com/v1alpha1
+kind: AlertmanagerConfig
+metadata:
+  name: ideaconnection-chat
+  namespace: monitoring
+  labels:
+    app.kubernetes.io/part-of: ideaconnection
+spec:
+  route:
+    receiver: ideaconnection-chat
+    continue: true
+    matchers:
+      - name: namespace
+        matchType: "=~"
+        value: "monitoring|ideaconnection-dev"
+      - name: alertname
+        matchType: "="
+        value: IdeaConnectionHighErrorRate
+    groupBy: [alertname, namespace, job]
+    groupWait: 1s
+    groupInterval: 3s
+    repeatInterval: 4h
+  receivers:
+    - name: ideaconnection-chat
+      webhookConfigs:
+        - url: http://notification-service.ideaconnection-dev.svc.cluster.local/internal/notifications/alertmanager
+          sendResolved: true
+          httpConfig:
+            authorization:
+              type: Bearer
+              credentials:
+                name: ideaconnection-chat-webhook
+                key: token

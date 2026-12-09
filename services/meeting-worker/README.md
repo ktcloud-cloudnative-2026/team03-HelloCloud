@@ -24,3 +24,20 @@ docker run --rm --network none --cpus 2 --memory 1536m \
 
 기본 이미지의 처리기는 Redis Streams에서 대기 작업을 받아 SeaweedFS에서 음성을 내려받고, PostgreSQL에 결과를 저장한 뒤 원본을 삭제합니다. 처리기 초기 Kubernetes requests는 CPU 2, 메모리 1.5Gi입니다.
 [회의 음성 변환 순서](../../docs/advanced/api/meeting.md#4-음성-변환-순서)
+
+## dev에서 한 건 확인
+
+dev Deployment는 평소 처리기를 0개로 유지합니다. 머지 후 dev에 새 이미지와
+`meeting-worker-env` Secret이 반영되면, dev kubeconfig를 사용하는 로컬 셸에서 다음 명령으로
+일회성 Job을 실행할 수 있습니다.
+
+~~~sh
+python3 deploy/loadtest/meeting-worker/job.py | kubectl create -f -
+kubectl -n ideaconnection-dev get job meeting-worker-verification
+kubectl -n ideaconnection-dev logs -f job/meeting-worker-verification -c spring-service
+~~~
+
+Job은 현재 Deployment의 이미지·Secret·리소스 설정을 사용하고, 큐에서 한 건을 처리하면
+종료합니다. 12분이 지나면 중단되며 종료된 Job은 1시간 후 정리됩니다. 검증할 회의의
+전사 상태가 `DONE`이고 해당 음성 객체가 삭제됐는지 확인합니다. 바로 다시 실행해야 할
+경우 종료된 Job을 지운 뒤 위 명령을 다시 실행합니다.

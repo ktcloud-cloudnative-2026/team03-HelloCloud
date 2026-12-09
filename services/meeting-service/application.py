@@ -25,6 +25,10 @@ def room_name(meeting_id: UUID) -> str:
     return f"idcn-{meeting_id}"
 
 
+def recording_key(name: str) -> str:
+    return f"meeting-audio/{name}.ogg"
+
+
 def grants(meeting_id: UUID) -> api.VideoGrants:
     return api.VideoGrants(
         room_join=True, room=room_name(meeting_id), can_publish=True, can_subscribe=True,
@@ -136,7 +140,10 @@ def room_egress(name):
     endpoint, bucket, access, secret = settings
     storage = api.S3Upload(endpoint=endpoint, bucket=bucket, access_key=access, secret=secret,
                            region=os.getenv("MEETING_S3_REGION", "us-east-1"), force_path_style=True)
-    output = api.EncodedFileOutput(filepath=f"meeting-audio/{name}.mp4", s3=storage)
+    output = api.EncodedFileOutput(
+        file_type=api.EncodedFileType.OGG, filepath=recording_key(name),
+        disable_manifest=True, s3=storage,
+    )
     return api.RoomEgress(room=api.RoomCompositeEgressRequest(
         room_name=name, audio_only=True, file_outputs=[output],
     ))
@@ -278,5 +285,5 @@ async def webhook(request: Request):
             pending = await cursor.fetchone() is not None
     if pending:
         await app.state.redis.xadd("meeting-audio",
-            {"meetingId": str(meeting_id), "audioPath": f"meeting-audio/{name}.mp4"})
+            {"meetingId": str(meeting_id), "audioPath": recording_key(name)})
     return Response(status_code=204)
