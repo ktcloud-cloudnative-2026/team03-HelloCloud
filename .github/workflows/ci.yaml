@@ -138,7 +138,7 @@ jobs:
           for dockerfile in services/*/Dockerfile; do
             install -D -m 644 "$dockerfile" "$config_dir/$dockerfile"
           done
-          trivy config --exit-code 0 --severity HIGH,CRITICAL "$config_dir"
+          trivy config --exit-code 1 --severity HIGH,CRITICAL "$config_dir"
 
       - name: 스캔
         if: github.event_name == 'pull_request' && steps.changes.outputs.services != ''
