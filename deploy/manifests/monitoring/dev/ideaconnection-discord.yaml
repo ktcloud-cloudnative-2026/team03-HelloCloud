@@ -30,4 +30,5 @@ spec:
           sendResolved: true
           username: IdeaConnection-Alertmanager
           title: '{{ .Status | toUpper }} - IdeaConnection'
-          message: '{{ range .Alerts }}{{ .Annotations.summary }}{{ "\n" }}{{ end }}'
+          # 경보마다 [등급] 요약 (노드) 한 줄 + 설명. 노드 이름은 nodename, 없으면 instance(#298)
+          message: '{{ range .Alerts }}[{{ .Labels.severity }}] {{ .Annotations.summary }}{{ if .Labels.nodename }} ({{ .Labels.nodename }}){{ else if .Labels.instance }} ({{ .Labels.instance }}){{ end }}{{ "\n" }}{{ with .Annotations.description }}{{ . }}{{ "\n" }}{{ end }}{{ end }}'

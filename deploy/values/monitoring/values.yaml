@@ -71,6 +71,12 @@ kube-state-metrics:
       memory: 128Mi
 
 prometheus-node-exporter:
+  # 경보 · 그래프에서 IP:포트 대신 노드 이름으로 보이게 nodename 라벨을 붙인다(#298)
+  prometheus:
+    monitor:
+      relabelings:
+        - sourceLabels: [__meta_kubernetes_pod_node_name]
+          targetLabel: nodename
   resources:
     requests:
       cpu: 10m
