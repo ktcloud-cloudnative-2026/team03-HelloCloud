@@ -1,0 +1,30 @@
+# 심화 S1 (#322) 측정용 장애 주입. dev에서만, 측정하는 동안만 걸고 끝나면 지운다.
+# file · chat 사이드카가 user-service로 보내는 요청만 2초 늦춘다.
+# Gateway → user(대조군 /api/users/me)와 그 밖의 호출은 아래 두 번째 규칙으로 그대로 간다.
+apiVersion: networking.istio.io/v1
+kind: VirtualService
+metadata:
+  name: user-service-fault-delay
+  namespace: ideaconnection-dev
+  labels:
+    app.kubernetes.io/part-of: loadtest-resilience
+spec:
+  hosts:
+    - user-service
+  http:
+    - match:
+        - sourceLabels:
+            app.kubernetes.io/instance: file-service
+        - sourceLabels:
+            app.kubernetes.io/instance: chat-service
+      fault:
+        delay:
+          percentage:
+            value: 100
+          fixedDelay: 2s
+      route:
+        - destination:
+            host: user-service
+    - route:
+        - destination:
+            host: user-service
