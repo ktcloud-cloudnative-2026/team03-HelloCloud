@@ -39,7 +39,7 @@
 
 | 영역 | 기술 |
 |---|---|
-| 서버 환경 | Kubernetes(kubeadm) dev · prod, DB는 클러스터 밖 전용 VM |
+| 서버 환경 | Kubernetes(kubeadm) dev · prod, DB는 클러스터 밖 전용 VM(PostgreSQL 18도 기존 DB VM에 함께, #292) |
 | CI/CD | GitHub Actions → GHCR → Argo CD, 공통 Helm 차트 |
 | 관측 | Prometheus, Grafana, Loki, Alloy, Alertmanager → Discord |
 | 테스트 | k6(부하), newman(통합) |
@@ -82,4 +82,3 @@
 |---|---|---|
 | 서비스 메시 선정 | Istio Ambient를 메시 없음 · ztunnel만 · ztunnel + waypoint 세 구성으로 재서 사이드카 결과와 비교하고, prod 도입 기준을 결정 기록(ADR)에 남김. Ambient면 NetworkPolicy에서 15008 포트(HBONE)를 열어야 함 | #288 |
 | LiveKit 연결 경로 | prod는 공인 IP 없이 Cloudflare를 거치므로 화상 회의의 UDP가 들어오지 않음. TURN(TCP/TLS) 또는 LiveKit Cloud 무료 한도를 시험 | #290 |
-| 클러스터 자원 · PostgreSQL 위치 · NetworkPolicy 지원 · SonarQube 위치 | 확인 끝, 팀 결정 두 가지만 남음. ① 자원: prod 워커는 들어감, dev 워커는 예약 CPU 부족(대부분 Whisper · LiveKit Egress) → 기존 서비스 CPU 예약 줄이기 · Whisper는 필요할 때만 띄우기 · 워커 추가 중 결정. cp에는 아무것도 추가하지 않음 ② PostgreSQL: 기존 DB VM에 함께 두는 안(남은 메모리 약 2GiB, DB VM 경보 #298과 함께). NetworkPolicy는 dev 시험 정책으로 차단 확인, SonarQube는 Cloud Free + Sonar way로 결정(4절) | #292 |
