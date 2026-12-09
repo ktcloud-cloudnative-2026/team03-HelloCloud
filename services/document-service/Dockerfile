@@ -8,6 +8,9 @@ COPY *.mjs ./
 RUN npm test
 
 FROM dependencies AS runtime
+RUN apk upgrade --no-cache \
+ && npm cache clean --force \
+ && rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx
 COPY server.mjs documents.mjs ./
 USER node
 EXPOSE 8086

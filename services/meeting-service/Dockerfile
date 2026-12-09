@@ -9,6 +9,10 @@ COPY application.py test_application.py ./
 RUN python -m unittest -v
 
 FROM dependencies AS runtime
+RUN apt-get update \
+ && DEBIAN_FRONTEND=noninteractive apt-get upgrade -y \
+ && rm -rf /var/lib/apt/lists/* \
+ && python -m pip uninstall --yes pip
 COPY application.py ./
 USER 10001:10001
 EXPOSE 8087

@@ -28,6 +28,9 @@ RUN python -m unittest -v
 
 FROM dependencies AS runtime
 ENV HF_HUB_OFFLINE=1
+RUN apt-get update \
+ && DEBIAN_FRONTEND=noninteractive apt-get upgrade -y \
+ && rm -rf /var/lib/apt/lists/*
 COPY --from=model /opt/whisper-small/ /opt/whisper-small/
 COPY whisper_worker.py .
 USER 10001:10001
@@ -37,11 +40,16 @@ ENTRYPOINT ["python", "/app/whisper_worker.py"]
 FROM runtime AS consumer
 USER root
 COPY integration-requirements.lock .
-RUN pip install --no-cache-dir --disable-pip-version-check --only-binary=:all: -r integration-requirements.lock && pip check
+RUN pip install --no-cache-dir --disable-pip-version-check --only-binary=:all: -r integration-requirements.lock \
+    && pip check \
+    && python -m pip uninstall --yes pip
 COPY consumer.py .
 USER 10001:10001
 ENTRYPOINT ["python", "/app/consumer.py"]
 
 FROM runtime AS cli
+USER root
+RUN python -m pip uninstall --yes pip
+USER 10001:10001
 
 FROM consumer AS worker
