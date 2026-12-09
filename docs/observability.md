@@ -622,7 +622,7 @@ Redis 중지 전 같은 서버의 복구 명령을 준비하고, 예상 밖 영�
 | 직접 만든 경보 | `IdeaConnectionHighErrorRate` 1개 (Discord 연결) |
 | 차트 기본 경보 | 약 30개 묶음. `KubePodCrashLooping` 등이 있지만 Discord로 가지 않음 (`ideaconnection-discord.yaml`의 alertname 조건이 `=`) |
 | 저장된 대시보드 | 차트 기본 대시보드만 있음. 앱 · DB VM 대시보드 없음 → #283 (12/8 dev · prod 반영) |
-| 지표 보관 | `retention: 3d` (prod Prometheus) |
+| 지표 보관 | `retention: 3d` (prod Prometheus) → 12/9 `7d`로 늘림 (#298) |
 
 ### SLI · SLO 초안
 
@@ -681,8 +681,8 @@ avg_over_time(redis_up{job="db-vm-redis"}[1d])
 
 ### 정할 것
 
-- **SLO 기간:** 지표를 3일만 보관해서 30일 SLO는 계산할 수 없습니다. 지금은 최근 1일 · 3일로 보고,
-  보관 기간을 늘릴지(Prometheus PVC 5Gi) 팀과 정합니다.
+- **SLO 기간:** 30일 SLO는 디스크(Prometheus PVC 5Gi · 상한 4GB)에 담을 수 없어 **에러 예산 기간을 7일**로 정했습니다(12/8, #298).
+  보관도 3일에서 7일로 늘렸습니다(12/9). 3일치가 약 392MB라 7일은 약 0.9GB입니다.
 - **측정 시간:** 수업용 VM은 야간에 꺼져 그 시간에는 지표가 없습니다(12/7 19:00 ~ 12/8 09:04, `up{job="apiserver"}`와
   DB `*_up`이 같은 구간에서 빔). 꺼진 시간을 장애로 세지 않도록 SLO는 서버 가동 시간 기준으로 계산합니다.
   위 가용성 식은 `rate()`라 데이터가 없는 구간을 자동으로 뺍니다. 위 "지표가 없는 구간과 실제 장애 구분" 참고.

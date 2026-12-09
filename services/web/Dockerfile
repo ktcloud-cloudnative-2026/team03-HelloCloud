@@ -26,7 +26,8 @@ RUN npm run build
 # 8080을 쓰고, pid · 임시 파일을 쓸 수 있는 곳으로 옮긴다
 FROM nginx:1.30.8-alpine3.24 AS runtime
 
-RUN sed -i '/^user /d; s,/run/nginx.pid,/tmp/nginx.pid,; s,/var/run/nginx.pid,/tmp/nginx.pid,' /etc/nginx/nginx.conf \
+RUN apk upgrade --no-cache \
+ && sed -i '/^user /d; s,/run/nginx.pid,/tmp/nginx.pid,; s,/var/run/nginx.pid,/tmp/nginx.pid,' /etc/nginx/nginx.conf \
  && sed -i '/^http {/a \    client_body_temp_path /tmp/client_temp;\n    proxy_temp_path /tmp/proxy_temp;\n    fastcgi_temp_path /tmp/fastcgi_temp;\n    uwsgi_temp_path /tmp/uwsgi_temp;\n    scgi_temp_path /tmp/scgi_temp;' /etc/nginx/nginx.conf \
  && chown -R 101:101 /var/cache/nginx /etc/nginx/conf.d
 
