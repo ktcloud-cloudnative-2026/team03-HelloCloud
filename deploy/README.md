@@ -257,6 +257,7 @@ node-exporter(노드 지표), kube-state-metrics(쿠버네티스 상태 지표)�
   공용 차트는 고치지 않습니다
 - DB VM: 클러스터 밖이라 `values/monitoring/values-dev.yaml`에 exporter 주소 4개를 직접 적습니다(`db-vm-node`, `db-vm-mysql`,
   `db-vm-mongodb`, `db-vm-redis`, 꼬리표 `vm=t4-db`). exporter 설치는 `cluster/README.md`의 "DB VM (dev exporter)"
+- 부하 발생기 VM: 같은 방식으로 `loadgen-node`(10.10.24.40:9100, 꼬리표 `vm=t3-loadgen`, #309). 설치는 `cluster/README.md`의 "부하 발생기 VM"
 - 끈 것: kubeadm은 controller-manager · scheduler · etcd · kube-proxy 지표를 127.0.0.1에만 열어서
   수집이 항상 실패하므로 끕니다
 - Alertmanager: 켜 두지만 받는 곳(Discord)은 아직 없습니다
@@ -270,7 +271,7 @@ node-exporter(노드 지표), kube-state-metrics(쿠버네티스 상태 지표)�
   |---|---|---|
   | IdeaConnection 서비스 (요청 수 · 에러율 · p95 · WebSocket · CPU · 메모리 · 재시작) | `manifests/monitoring/dashboards/idcn-service.json` | dev · prod (위쪽 "환경" 상자로 고름, #283) |
   | IdeaConnection DB VM (MySQL · MongoDB · Redis 연결 · 접속 수, VM CPU · 메모리 · 디스크) | `manifests/monitoring/dashboards/idcn-db-vm.json` | dev · prod (#283) |
-  | HelloCloud 부하 테스트 | `manifests/monitoring/dev/hellocloud-loadtest.json` | dev (#146) |
+  | HelloCloud 부하 테스트 (서비스 · 분산 · DB VM · 부하 발생기 VM) | `manifests/monitoring/dev/hellocloud-loadtest.json` | dev (#146, 부하 발생기 VM #309) |
 
   `manifests/monitoring/dashboards/`는 dev · prod kustomization이 `../dashboards`로 같이 씁니다.
 
