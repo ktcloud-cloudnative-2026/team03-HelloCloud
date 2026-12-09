@@ -9,6 +9,7 @@
 *   `docs/`: 기획, 설계, 협업, 운영 문서(목록은 `README.md`)
 *   `.github/workflows/ci.yaml`: CI 파이프라인(GitHub Actions)
 *   `.github/workflows/sonarqube-file-service.yml`: file-service SonarQube Cloud 분석
+*   `.github/workflows/sonarqube-user-service.yml`: user-service SonarQube Cloud 분석
 
 ## 공통
 
