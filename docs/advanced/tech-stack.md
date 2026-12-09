@@ -42,7 +42,7 @@
 | 서버 환경 | Kubernetes(kubeadm) dev · prod, DB는 클러스터 밖 전용 VM(PostgreSQL 18도 기존 DB VM에 함께, #292) |
 | CI/CD | GitHub Actions → GHCR → Argo CD, 공통 Helm 차트 |
 | 관측 | Prometheus, Grafana, Loki, Alloy, Alertmanager → Discord |
-| 테스트 | k6(부하), newman(통합) |
+| 테스트 | k6(부하), newman(통합). 부하 발생기는 서비스 노드와 분리한 클러스터 밖 VM(SC-01, #303 · #309) |
 
 ## 4. 운영 심화로 새로 도입하는 것
 
@@ -54,7 +54,7 @@
 | 장애 주입 | Chaos Mesh 또는 메시의 장애 주입 기능 | 지연 · 오류 · 파드 장애를 일부러 일으킴 | 같은 실험을 반복 실행 | 김준형 · 김기선 |
 | SLO | Sloth 또는 Pyrra | 목표(SLO)에서 경보 규칙을 자동 생성 | 에러 예산 경보를 손으로 쓰지 않음 | 김기선 |
 | 추적 | OpenTelemetry + Grafana Tempo | 요청 하나가 거친 서비스와 구간별 시간 기록 | 지금 Grafana에서 로그와 추적을 오감, 세 언어 모두 지원 | 정호윤 |
-| 코드 품질 | SonarQube Cloud Free, 기준은 Sonar way | 코드 품질 검사 · 기준 미달 시 차단 | 서버 · DB가 없어 클러스터 자원을 쓰지 않음(dev cp 여유 부족). 공개 저장소라 코드 줄 수 제한 없음. Free는 사용자 정의 기준을 못 만들어 기본 기준(Sonar way)을 씀(12/08 결정, #292). 서비스마다 프로젝트를 따로 두고, 검증이 끝난 서비스부터 main 필수 검사(`SonarQube <서비스명>`)에 추가. 순서: file(12/08 적용) → user → chat · web(lcov 커버리지)은 S2, 신규 서비스 5개는 만들 때부터 같은 설정을 넣어 S3까지 | 주연후 |
+| 코드 품질 | SonarQube Cloud Free, 기준은 Sonar way | 코드 품질 검사 · 기준 미달 시 차단 | 서버 · DB가 없어 클러스터 자원을 쓰지 않음(dev cp 여유 부족). 공개 저장소라 코드 줄 수 제한 없음. Free는 사용자 정의 기준을 못 만들어 기본 기준(Sonar way)을 씀(12/08 결정, #292). 서비스마다 프로젝트를 따로 두고, 검증이 끝난 서비스부터 main 필수 검사(`SonarQube <서비스명>`)에 추가. 순서: file(12/08 적용) → user(12/09 분석 추가 #307, 필수 검사는 첫 분석 확인 뒤) → chat · web(lcov 커버리지)은 S2, 신규 서비스 5개는 만들 때부터 같은 설정을 넣어 S3까지 | 주연후 |
 | 배포 규칙 | Kyverno | 규칙을 어긴 배포를 클러스터가 거부 | 규칙을 YAML로 써서 배우기 쉬움 | 주연후 |
 | 배포 | Argo Rollouts | 카나리 배포, 지표를 보고 자동 롤백 | Argo CD와 같은 계열, 지표 판정 기능 제공 | 주연후 |
 | 네트워크 | NetworkPolicy | 파드 사이 · 외부 통신을 허용 목록으로 제한 | 메시와 별개로 한 단계 아래에서 막음. dev · prod CNI가 Calico라 교체 없이 지원, dev 시험 정책으로 차단 확인(12/08, #292) | 박건률 |
