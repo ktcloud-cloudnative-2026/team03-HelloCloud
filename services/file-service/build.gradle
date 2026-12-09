@@ -1,4 +1,6 @@
-plugins { id 'org.springframework.boot' }
+plugins {
+    id 'org.springframework.boot'
+}
 dependencies {
     implementation project(':common')
     implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
@@ -16,3 +18,5 @@ dependencies {
     testImplementation 'org.springframework.boot:spring-boot-starter-security-test'
     testRuntimeOnly 'com.h2database:h2'
 }
+
+apply from: rootProject.file('gradle/sonar-java.gradle')

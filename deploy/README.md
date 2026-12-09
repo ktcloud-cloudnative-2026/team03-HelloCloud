@@ -257,13 +257,23 @@ node-exporter(노드 지표), kube-state-metrics(쿠버네티스 상태 지표)�
   공용 차트는 고치지 않습니다
 - DB VM: 클러스터 밖이라 `values/monitoring/values-dev.yaml`에 exporter 주소 4개를 직접 적습니다(`db-vm-node`, `db-vm-mysql`,
   `db-vm-mongodb`, `db-vm-redis`, 꼬리표 `vm=t4-db`). exporter 설치는 `cluster/README.md`의 "DB VM (dev exporter)"
+- 부하 발생기 VM: 같은 방식으로 `loadgen-node`(10.10.24.40:9100, 꼬리표 `vm=t3-loadgen`, #309). 설치는 `cluster/README.md`의 "부하 발생기 VM"
 - 끈 것: kubeadm은 controller-manager · scheduler · etcd · kube-proxy 지표를 127.0.0.1에만 열어서
   수집이 항상 실패하므로 끕니다
 - Alertmanager: 켜 두지만 받는 곳(Discord)은 아직 없습니다
 - 대시보드: Grafana는 저장 공간이 없어 화면에서 만든 대시보드가 재시작하면 사라집니다. 그래서 JSON 파일을
-  `manifests/monitoring/dev/`에 두고, 차트의 사이드카(옆에서 같이 도는 도우미)가 `grafana_dashboard: "1"`
-  이름표가 붙은 ConfigMap을 찾아 등록하게 합니다. 화면에서 고쳐도 저장되지 않으니 JSON을 고쳐 PR로 올립니다.
-  미리 보려면 Dashboards → New → Import에 JSON을 올립니다. 지금은 "HelloCloud 부하 테스트"(#146) 하나입니다
+  Git에 두고, 차트의 사이드카(옆에서 같이 도는 도우미)가 `grafana_dashboard: "1"` 이름표가 붙은 ConfigMap을 찾아
+  등록하게 합니다. 화면에서 고쳐도 저장되지 않으니 JSON을 고쳐 PR로 올립니다.
+  미리 보려면 Dashboards → New → Import에 JSON을 올립니다. 머지 뒤에는 `monitoring-dev` · `monitoring-prod`를
+  동기화해야 반영됩니다(자동 동기화 아님).
+
+  | 대시보드 | 파일 | 환경 |
+  |---|---|---|
+  | IdeaConnection 서비스 (요청 수 · 에러율 · p95 · WebSocket · CPU · 메모리 · 재시작) | `manifests/monitoring/dashboards/idcn-service.json` | dev · prod (위쪽 "환경" 상자로 고름, #283) |
+  | IdeaConnection DB VM (MySQL · MongoDB · Redis 연결 · 접속 수, VM CPU · 메모리 · 디스크) | `manifests/monitoring/dashboards/idcn-db-vm.json` | dev · prod (#283) |
+  | HelloCloud 부하 테스트 (서비스 · 분산 · DB VM · 부하 발생기 VM) | `manifests/monitoring/dev/hellocloud-loadtest.json` | dev (#146, 부하 발생기 VM #309) |
+
+  `manifests/monitoring/dashboards/`는 dev · prod kustomization이 `../dashboards`로 같이 씁니다.
 
 ### 처음 설치 순서
 
@@ -304,6 +314,13 @@ node-exporter(노드 지표), kube-state-metrics(쿠버네티스 상태 지표)�
 
 ```powershell
 wsl ssh -L 3000:localhost:3000 t4-dev-cp "kubectl -n monitoring port-forward svc/monitoring-grafana 3000:80"
+```
+
+cp의 3000번을 다른 사람이 쓰고 있어 `address already in use`가 나오면 cp 쪽 번호만 바꿉니다.
+브라우저 주소는 그대로 `http://127.0.0.1:3000`입니다.
+
+```powershell
+wsl ssh -L 3000:localhost:3001 t4-dev-cp "kubectl -n monitoring port-forward svc/monitoring-grafana 3001:80"
 ```
 
 브라우저에서 `http://127.0.0.1:3000`, 아이디 `admin`. 비밀번호는 cp에서
@@ -348,6 +365,7 @@ prod 클러스터의 Argo CD에만 등록하고, 자동 동기화는 켜지 않�
 - 설치 순서는 dev의 "처음 설치 순서"와 같고, prod cp(`t4-prod-cp`)에서 `monitoring-prod`로 바꿔 실행합니다.
   **Grafana 관리자 Secret(`grafana-admin`)을 먼저 만들고 동기화합니다.** 순서가 바뀌면 Grafana 파드가 뜨지 않습니다.
   Grafana는 dev처럼 port-forward로만 봅니다
+- 대시보드: dev와 같은 「IdeaConnection 서비스」 · 「IdeaConnection DB VM」(#283). 12/8 동기화로 반영
 
 ### metrics-server · 로그 (prod, #253)
 

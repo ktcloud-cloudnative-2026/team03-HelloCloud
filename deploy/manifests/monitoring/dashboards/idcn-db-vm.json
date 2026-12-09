@@ -375,7 +375,8 @@
           "custom": {
             "lineWidth": 2,
             "fillOpacity": 10
-          }
+          },
+          "decimals": 2
         },
         "overrides": []
       },
