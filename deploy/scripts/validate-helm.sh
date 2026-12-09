@@ -19,7 +19,12 @@ for app in user-service file-service chat-service web; do
       --set-string image.tag=0000000
     )
     helm lint "$CHART" --strict "${args[@]}"
-    helm template "$app" "$CHART" "${args[@]}"
+    if [[ -n "${HELM_RENDER_OUTPUT_DIR:-}" ]]; then
+      mkdir -p "$HELM_RENDER_OUTPUT_DIR"
+      helm template "$app" "$CHART" "${args[@]}" > "$HELM_RENDER_OUTPUT_DIR/$app-$environment.yaml"
+    else
+      helm template "$app" "$CHART" "${args[@]}"
+    fi
   done
 
   if helm template "$app" "$CHART" >/dev/null 2>&1; then
