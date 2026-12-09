@@ -346,6 +346,20 @@ kubectl apply -f https://raw.githubusercontent.com/ktcloud-cloudnative-2026/team
 
 확인: `kubectl top nodes`, `kubectl top pods -n ideaconnection-dev`
 
+## SC-01 기준 성능 측정 (dev)
+
+심화 프로젝트의 기준 성능 측정은 별도 부하 발생기 VM
+(t3-loadgen)에서 k6를 사용해 수행합니다.
+
+- Smoke 테스트 및 단계별 부하 측정
+- 동일 조건 3회 반복 측정 및 cooldown
+- 응답 시간, 처리량(RPS), 오류율 자동 분석
+- Git 커밋 및 서비스 배포 이미지 기록
+- Prometheus 및 Grafana 리소스 지표 교차 검증
+
+자세한 실행 방법과 측정 조건, 결과 저장 방식은
+[SC-01 기준 성능 측정 가이드](loadtest/baseline/README.md)를 참고합니다.
+
 ## 모니터링 (prod)
 
 `argocd/platform/monitoring-prod.yaml`이 dev와 같은 차트 · 공통 values로 **prod 클러스터**의 `monitoring` namespace에 설치합니다(#224).
