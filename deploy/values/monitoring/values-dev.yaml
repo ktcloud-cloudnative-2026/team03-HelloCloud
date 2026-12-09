@@ -24,6 +24,12 @@ prometheus:
           - targets: ["10.10.24.10:9121"]
             labels:
               vm: t4-db
+      # 부하 발생기 VM(t3-loadgen)도 클러스터 밖이라 주소를 직접 적는다(#309)
+      - job_name: loadgen-node
+        static_configs:
+          - targets: ["10.10.24.40:9100"]
+            labels:
+              vm: t3-loadgen
     retention: 3d
     retentionSize: 4GB
     storageSpec:
