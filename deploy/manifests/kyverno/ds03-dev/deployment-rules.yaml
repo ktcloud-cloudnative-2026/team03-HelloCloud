@@ -5,6 +5,9 @@ metadata:
 spec:
   validationActions: [Deny]
   matchConstraints:
+    namespaceSelector:
+      matchLabels:
+        kubernetes.io/metadata.name: kyverno-ds03-test
     resourceRules:
       - apiGroups: [apps]
         apiVersions: [v1]
@@ -21,9 +24,10 @@ spec:
   validations:
     - expression: >-
         variables.containers.all(c,
-        c.?securityContext.?runAsNonRoot.orValue(false) &&
-        c.?securityContext.?runAsUser.orValue(-1) != 0 &&
-        object.spec.template.spec.?securityContext.?runAsUser.orValue(-1) != 0)
+        c.?securityContext.?runAsNonRoot.orValue(
+          object.spec.template.spec.?securityContext.?runAsNonRoot.orValue(false)) &&
+        c.?securityContext.?runAsUser.orValue(
+          object.spec.template.spec.?securityContext.?runAsUser.orValue(-1)) != 0)
       message: "DS-03: root 실행 금지"
     - expression: >-
         variables.containers.all(c,
