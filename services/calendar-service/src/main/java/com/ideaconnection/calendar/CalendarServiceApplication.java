@@ -1,6 +1,7 @@
 package com.ideaconnection.calendar;
 
 import com.ideaconnection.common.security.OrganizationMembershipClient;
+import io.micrometer.core.instrument.MeterRegistry;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
@@ -17,7 +18,7 @@ public class CalendarServiceApplication {
 
   @Bean
   OrganizationMembershipClient membershipClient(
-      @Value("${organization-service-url}") String url, ObjectMapper mapper) {
-    return new OrganizationMembershipClient(url, mapper);
+      @Value("${organization-service-url}") String url, ObjectMapper mapper, MeterRegistry meters) {
+    return new OrganizationMembershipClient(url, mapper, meters);
   }
 }
