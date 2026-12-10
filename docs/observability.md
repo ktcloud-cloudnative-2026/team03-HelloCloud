@@ -517,6 +517,46 @@ user 파드별 초당 요청 수를 외부 요청과 내부 호출(`/internal/�
 한계: 파드 3개가 함께 받은 시간이 약 1분뿐입니다(HPA가 부하 6분째에 셋째 파드를 띄움). 1회 측정이고, 스크립트가 함께 뽑는
 "마지막 2분 · 5분 합계"는 셋째 파드가 늦게 떠 비율이 기울어 보이니 위처럼 파드가 다 뜬 뒤의 초당 비율로 봅니다.
 
+### user 지연 시 file · chat 측정 (dev, 심화 S1, #322)
+
+user-service가 느려질 때 file · chat이 같이 느려지거나 실패하는지 봅니다. 제한 시간 · 재시도 · 차단기(#322)를 넣기 전과 후에
+같은 조건으로 재서 비교합니다.
+
+방법: Istio 장애 주입으로 **file · chat이 user를 부를 때만** 2초 늦춥니다. 브라우저 · k6 → user(`/api/users/me`)는 늦추지 않아
+대조군이 됩니다. 앱 코드는 건드리지 않습니다. dev Istio 기본 재시도(`reset-before-request` 2회)는 지연된 요청을 다시 보내지 않아
+결과에 섞이지 않습니다.
+
+| 부르는 API | 안에서 부르는 것 | 지금 제한 시간 | 2초 지연 시 예상 |
+|---|---|---|---|
+| `GET /api/files` | file → user 소속 확인 | 1초 | 약 1초 뒤 503 |
+| `GET /api/chat/channels` | chat → user 소속 확인 | 3초 | 약 2초 늦게 성공 |
+| `GET /api/users/me` | (user 직접, 대조군) | - | 변화 없음 |
+
+파일: [deploy/loadtest/resilience/](../deploy/loadtest/resilience/) (`resilience.js` k6 스크립트, `run.sh` 실행, `fault-user-delay.yaml` 장애 주입).
+k6는 부하 발생기 VM(t3-loadgen)에서, 장애 주입은 dev cp에서 합니다. 워밍업 30초 + 측정 3분, 10명 · 쉬는 시간 1초.
+
+```bash
+# 부하 발생기 VM, 저장소 루트. 비밀번호는 입력만 하고 파일에 쓰지 않는다
+read -rp "Keycloak username: " K6_USERNAME; read -rsp "Keycloak password: " K6_PASSWORD; echo
+export K6_USERNAME K6_PASSWORD
+
+# 1. 지연 없이
+LABEL=before bash deploy/loadtest/resilience/run.sh
+
+# 2. dev cp: 장애 주입 (팀 채널에 시간대를 먼저 알린다)
+kubectl apply -f deploy/loadtest/resilience/fault-user-delay.yaml
+
+# 3. 부하 발생기 VM: 지연 2초 상태로
+LABEL=delay-2s bash deploy/loadtest/resilience/run.sh
+
+# 4. dev cp: 끝나면 바로 지운다
+kubectl delete -f deploy/loadtest/resilience/fault-user-delay.yaml
+kubectl get virtualservice -n ideaconnection-dev   # 남은 것이 없어야 한다
+```
+
+결과는 `deploy/loadtest/resilience/out/<시각>-<LABEL>/result.txt`(대상별 요청 수 · 에러율 · p95 표)에 남습니다.
+측정 구간 시각(KST)은 k6 첫 줄에 찍히니 Grafana 5xx · 지연 패널과 같은 시간대로 맞춰 봅니다.
+
 ## 7. S5 prod 장애 검증 결과 (#241)
 
 2026-11-26 운영 환경에서 수행한 #241 결과입니다. 근거는 [기획서](plan.md)와
