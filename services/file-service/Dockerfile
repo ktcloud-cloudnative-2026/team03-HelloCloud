@@ -9,6 +9,9 @@ FROM build AS test
 RUN ./gradlew :common:check :file-service:check --no-daemon
 
 FROM eclipse-temurin:17.0.21_9-jre-noble
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends --only-upgrade libc-bin libc6 locales \
+ && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY --from=build /workspace/file-service/build/libs/file-service.jar app.jar
 USER 10001

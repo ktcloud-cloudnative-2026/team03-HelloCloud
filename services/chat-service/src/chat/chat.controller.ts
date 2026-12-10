@@ -12,6 +12,8 @@ import {
   Query,
   Res,
   UnauthorizedException,
+  ServiceUnavailableException,
+  ForbiddenException,
 } from '@nestjs/common';
 import type { Response } from 'express';
 
@@ -276,6 +278,40 @@ export class ChatController {
     await this.membershipService.assertMember(message.orgId, userId, token);
 
     return { userId, message };
+  }
+
+  @Post('messages/:id/card')
+  async messageToCard(
+    @Headers('authorization') authorization: string,
+    @Headers('x-request-id') requestId: string | undefined,
+    @Param('id') messageId: string,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    const { message } = await this.authenticateForMessage(authorization, messageId);
+    const root = process.env.BOARD_SERVICE_URL;
+    if (!root) throw new ServiceUnavailableException('칸반 서비스 연결을 준비 중입니다.');
+    const url = new URL(`/internal/boards/${encodeURIComponent(message.orgId)}/cards`, root);
+    const headers = { authorization, 'content-type': 'application/json', ...(requestId ? { 'x-request-id': requestId } : {}) };
+    const body = JSON.stringify({
+      sourceMessageId: messageId,
+      sourceChannelId: message.channelId,
+      title: Array.from(message.text.trim().split('\n')[0] || '첨부 메시지').slice(0, 120).join(''),
+      content: message.text,
+    });
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const result = await fetch(url, {
+        method: 'POST', headers, body, signal: AbortSignal.timeout(1500), redirect: 'error',
+      }).catch(() => null);
+      if (!result || result.status >= 500) continue;
+      if (result.status === 401) throw new UnauthorizedException();
+      if (result.status === 403) throw new ForbiddenException();
+      if (!result.ok) throw new ServiceUnavailableException('카드를 만들 수 없습니다.');
+      response.status(result.status);
+      const card: unknown = await result.json().catch(() => null);
+      if (!card) throw new ServiceUnavailableException('카드를 만들 수 없습니다.');
+      return card;
+    }
+    throw new ServiceUnavailableException('칸반 서비스에 연결할 수 없습니다.');
   }
 
   @Get('messages/:id/acknowledgements')

@@ -1,0 +1,6 @@
+replicaCount: 1
+istioSidecarInjection: true
+serviceAccount:
+  create: true
+image:
+  tag: dc1b5a8

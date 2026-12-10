@@ -160,6 +160,7 @@ export class ChatService {
     text: string,
     acknowledgementUserIds: string[] = [],
     attachments: AttachmentInput[] = [],
+    senderType: 'USER' | 'SYSTEM' = 'USER',
   ) {
     if (!senderId?.trim() || !clientMessageId?.trim()) {
       throw new BadRequestException(
@@ -169,6 +170,10 @@ export class ChatService {
 
     if (!text?.trim() && attachments.length === 0) {
       throw new BadRequestException('내용이나 첨부 파일이 필요합니다.');
+    }
+
+    if (senderType === 'USER' && clientMessageId.startsWith('system:')) {
+      throw new BadRequestException('시스템 메시지 ID를 사용할 수 없습니다.');
     }
 
     // 메시지 최대 길이 제한 (4000자)
@@ -215,7 +220,7 @@ export class ChatService {
         channelId,
         seq: updatedChannel.lastSeq,
         clientMessageId,
-        senderType: 'USER',
+        senderType,
         senderId,
         text: text.trim(),
         attachments,

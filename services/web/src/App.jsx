@@ -108,6 +108,10 @@ function App({ authenticated, authError }) {
         organization={selectedOrganization}
         onBack={handleBackToOrganizations}
         onLeave={handleBackToOrganizations}
+        onRename={(renamed) => {
+          setSelectedOrganization((current) => current?.id === renamed.id ? renamed : current)
+          setOrganizations((current) => current.map((org) => org.id === renamed.id ? renamed : org))
+        }}
       />
     )
   }

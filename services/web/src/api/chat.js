@@ -54,6 +54,10 @@ export function removeReaction(messageId, emoji) {
   })
 }
 
+export function createCardFromMessage(messageId) {
+  return apiRequest(messagePath(messageId) + '/card', { method: 'POST' })
+}
+
 export function registerDecision(messageId) {
   return apiRequest(`${messagePath(messageId)}/decision`, { method: 'POST' })
 }

@@ -4,8 +4,11 @@ export const menuItems = [
   { id: 'members', icon: 'users', label: '멤버' },
   { id: 'chat', icon: 'chat', label: '채팅' },
   { id: 'files', icon: 'folder', label: '파일 관리' },
-  { id: 'tasks', icon: 'check', label: '업무 관리', preview: true },
-  { id: 'calendar', icon: 'calendar', label: '캘린더', preview: true },
+  { id: 'tasks', icon: 'check', label: '업무 관리' },
+  { id: 'calendar', icon: 'calendar', label: '캘린더' },
+  { id: 'notifications', icon: 'mail', label: '알림' },
+  { id: 'documents', icon: 'folder', label: '공동 문서' },
+  { id: 'meetings', icon: 'users', label: '회의' },
 ]
 
 // 모르는 메뉴면 첫 화면 이름을 보여 준다

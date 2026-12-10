@@ -52,7 +52,7 @@
 
 | 주소 | 호출하는 곳 | 사용자 확인 | 응답 | 요구사항 |
 |---|---|---|---|---|
-| `POST /internal/notifications/alertmanager` | AlertManager | 토큰 없음, Istio 허용 목록 | 200 또는 503 | US-19 |
+| `POST /internal/notifications/alertmanager` | Alertmanager | Bearer 토큰, Istio 허용 목록 | 200, 403 또는 503 | US-19 |
 
 요청 본문은 AlertManager의 웹훅 형식을 따릅니다. 알림마다 `fingerprint`를 chat에 함께 넘겨, 재시도나 재전송이 와도 채널에 한 번만 남게 합니다. 장애 채널은 환경 변수 `ALERT_ORG_ID`, `ALERT_CHANNEL_ID`로 정합니다.
 
