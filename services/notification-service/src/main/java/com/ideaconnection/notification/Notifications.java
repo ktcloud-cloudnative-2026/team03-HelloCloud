@@ -83,7 +83,7 @@ class Notifications {
     }
     db.sql(
             """
-        insert into notification_settings (user_id, work_start, work_end, time_zone) values (?, ?, ?)
+        insert into notification_settings (user_id, work_start, work_end, time_zone) values (?, ?, ?, ?)
         as incoming on duplicate key update work_start = incoming.work_start,
         work_end = incoming.work_end, time_zone = incoming.time_zone
         """)
