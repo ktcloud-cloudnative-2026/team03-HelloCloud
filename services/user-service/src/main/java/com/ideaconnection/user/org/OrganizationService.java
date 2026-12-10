@@ -11,6 +11,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class OrganizationService {
@@ -41,6 +42,16 @@ public class OrganizationService {
     String name = validName(rawName);
     profiles.getOrCreate(user);
     return writer.create(name, user.id());
+  }
+
+  @Transactional
+  public OrganizationMember rename(Long orgId, String userId, String name) {
+    OrganizationMember member = requireMember(orgId, userId);
+    if (member.getRole() != OrganizationRole.OWNER) {
+      throw new ApiException(HttpStatus.FORBIDDEN, "FORBIDDEN", "조직 소유자만 이름을 바꿀 수 있습니다.");
+    }
+    member.getOrganization().rename(validName(name));
+    return member;
   }
 
   public PageResponse<OrganizationResponse> list(String userId, PageQuery query) {

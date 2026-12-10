@@ -8,6 +8,7 @@ import { RedisModule } from '../redis/redis.module';
 
 import { ChatController } from './chat.controller';
 import { ChatService } from './chat.service';
+import { InternalAlertController } from './internal-alert.controller';
 import { ChatGateway } from './chat.gateway';
 import { DecisionService } from './decision.service';
 import { Decision, DecisionSchema } from './schemas/decision.schema';
@@ -33,7 +34,7 @@ import {
     MembershipModule,
     RedisModule,
   ],
-  controllers: [ChatController],
+  controllers: [ChatController, InternalAlertController],
   providers: [ChatService, ChatGateway, DecisionService],
   exports: [ChatService, MongooseModule],
 })

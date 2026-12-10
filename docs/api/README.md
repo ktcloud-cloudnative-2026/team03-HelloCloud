@@ -8,9 +8,10 @@
 
 | 서비스 | 첫 경로 | API 수 | 요구사항 | 파일 |
 |---|---|---|---|---|
-| user | `/api/users`, `/api/orgs`, `/api/invitations` | 9 | US-01 ~ US-05 | [user.md](user.md) |
+| user | `/api/users`, `/api/orgs`, `/api/invitations` | 10 | US-01 ~ US-05 | [user.md](user.md), [조직 이름 변경](team-work.md) |
 | chat | `/api/chat` | 13 (WebSocket 1 포함) | US-06, US-07, US-10, US-11 | [chat.md](chat.md) |
 | file | `/api/files` | 6 | US-08, US-12 | [file.md](file.md) |
+| T4 업무 관리 · 캘린더 | `/api/boards/{orgId}/cards`, `/api/calendars/{orgId}/events` | 8 | US-13, US-15, US-16, US-20, US-21 | [team-work.md](team-work.md) |
 | 내부 | `/internal/users` | 1 | US-04, US-05 | 이 문서의 [서비스끼리 쓰는 내부 API](#서비스끼리-쓰는-내부-api) |
 
 ## 공통 규칙

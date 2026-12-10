@@ -81,6 +81,8 @@ jobs:
             --test-reporter=lcov --test-reporter-destination=coverage/lcov.info \
             tests/*.test.mjs
           test -s coverage/lcov.info
+          npm run test:ui -- --coverage.enabled --coverage.include='src/**' --coverage.reporter=lcov --coverage.reportsDirectory=coverage/ui
+          test -s coverage/ui/lcov.info
 
       - name: Analyze web and wait for the Quality Gate
         if: steps.scope.outputs.analyze == 'true'
@@ -94,5 +96,5 @@ jobs:
             -Dsonar.projectKey=${{ env.SONAR_WEB_PROJECT_KEY }}
             -Dsonar.sources=src
             -Dsonar.tests=tests
-            -Dsonar.javascript.lcov.reportPaths=coverage/lcov.info
+            -Dsonar.javascript.lcov.reportPaths=coverage/lcov.info,coverage/ui/lcov.info
             -Dsonar.qualitygate.wait=true

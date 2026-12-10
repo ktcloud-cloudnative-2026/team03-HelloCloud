@@ -1,0 +1,4 @@
+replicaCount: 0
+istioSidecarInjection: true
+serviceAccount:
+  create: true

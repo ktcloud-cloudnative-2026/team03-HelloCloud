@@ -1,0 +1,13 @@
+worker: true
+image:
+  repository: ghcr.io/ktcloud-cloudnative-2026/idcn-meeting-worker
+envFrom:
+  - secretRef:
+      name: meeting-worker-env
+resources:
+  requests:
+    cpu: "2"
+    memory: 1.5Gi
+  limits:
+    cpu: "2"
+    memory: 1.5Gi

@@ -1,4 +1,5 @@
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, ServiceUnavailableException, UnauthorizedException } from '@nestjs/common';
+import type { Response as ExpressResponse } from 'express';
 
 import { AuthService } from '../auth/auth.service';
 import { MembershipService } from '../membership/membership.service';
@@ -57,6 +58,54 @@ describe('ChatController', () => {
     await expect(
       controller.getChannels(auth, ['a', 'b']),
     ).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  describe('채팅 메시지에서 카드 만들기', () => {
+    const http = () => ({ status: jest.fn() });
+    const response = (code: number, value: unknown = null) =>
+      new Response(JSON.stringify(value), { status: code });
+    const convert = (reply = http(), requestId?: string) =>
+      controller.messageToCard(auth, requestId, 'm1', reply as unknown as ExpressResponse);
+
+    beforeEach(() => {
+      jest.replaceProperty(process, 'env', { ...process.env, BOARD_SERVICE_URL: 'https://board.test' });
+      chatService.getMessage.mockResolvedValue({ orgId: 'org1', channelId: 'ch1', text: '제목\n본문' });
+    });
+
+    afterEach(() => jest.restoreAllMocks());
+
+    it('서버 오류를 재시도하고 상태와 카드 응답을 전달한다', async () => {
+      const reply = http();
+      const send = jest.spyOn(globalThis, 'fetch').mockResolvedValueOnce(response(503))
+        .mockResolvedValueOnce(response(201, { id: 1 }));
+      await expect(convert(reply, 'trace')).resolves.toEqual({ id: 1 });
+      expect(send).toHaveBeenCalledTimes(2);
+      expect(send).toHaveBeenLastCalledWith(new URL('https://board.test/internal/boards/org1/cards'), expect.objectContaining({
+        method: 'POST',
+        headers: { authorization: auth, 'content-type': 'application/json', 'x-request-id': 'trace' },
+        body: JSON.stringify({ sourceMessageId: 'm1', sourceChannelId: 'ch1', title: '제목', content: '제목\n본문' }),
+      }));
+      expect(reply.status).toHaveBeenCalledWith(201);
+    });
+
+    it.each([
+      [401, UnauthorizedException],
+      [403, ForbiddenException],
+      [400, ServiceUnavailableException],
+      [200, ServiceUnavailableException],
+    ])('칸반 API가 %i 또는 비어 있는 응답을 반환하면 오류를 전달한다', async (code, failure) => {
+      jest.spyOn(globalThis, 'fetch').mockResolvedValue(response(code));
+      await expect(convert()).rejects.toBeInstanceOf(failure);
+    });
+
+    it('서비스 연결 설정을 확인하고 네트워크 재시도 횟수를 제한한다', async () => {
+      const send = jest.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('connection'));
+      await expect(convert()).rejects.toBeInstanceOf(ServiceUnavailableException);
+      expect(send).toHaveBeenCalledTimes(2);
+      delete process.env.BOARD_SERVICE_URL;
+      await expect(convert()).rejects.toBeInstanceOf(ServiceUnavailableException);
+      expect(send).toHaveBeenCalledTimes(2);
+    });
   });
 
   it.each([
