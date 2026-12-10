@@ -59,7 +59,7 @@ type은 변경의 종류를 나타냅니다.
 
 변경된 서비스의 이미지에서 수정 버전이 있는 HIGH 이상 취약점이 발견되면 PR 검사와 `main`의 이미지 게시 작업이 실패합니다. 예외가 필요하면 `.trivyignore`에 취약점 ID, 제외 사유와 만료일(`exp:YYYY-MM-DD`)을 적고 PR 리뷰를 받습니다.
 
-Dockerfile과 dev · prod의 Helm 렌더링 결과에서 발견된 HIGH 이상 설정 문제는 PR 로그에 기록합니다. 기존 문제를 정리한 뒤 검사 실패 기준에 포함합니다.
+Dockerfile과 dev · prod의 Helm 렌더링 결과에서 HIGH 이상 설정 문제가 발견되면 PR 검사가 실패합니다.
 
 ## 2. 코드 작성
 

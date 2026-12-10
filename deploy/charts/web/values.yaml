@@ -13,6 +13,7 @@ containerPort: 8080
 securityContext:
   runAsNonRoot: true
   allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
 
 service:
   port: 80
