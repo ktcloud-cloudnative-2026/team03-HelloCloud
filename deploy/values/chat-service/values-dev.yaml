@@ -13,7 +13,7 @@ extraEnv:
         key: CHAT_ALERT_TOKEN
         optional: true
 image:
-  tag: "ab325c9"
+  tag: "dc1b5a8"
 serviceAccount:
   create: true
 istioSidecarInjection: true
