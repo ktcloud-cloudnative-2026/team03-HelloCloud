@@ -91,7 +91,7 @@ test('협업 메뉴를 열고 칸반 원본 메시지로 돌아가 카드를 생
   fireEvent.click(await screen.findByRole('button', { name: '원본 메시지 보기' }))
   await screen.findByText('원본 메시지')
   expect(screen.getByText('시스템')).toBeTruthy()
-  expect(window.HTMLElement.prototype.scrollIntoView).toHaveBeenCalledWith({ block: 'center' })
+  await waitFor(() => expect(window.HTMLElement.prototype.scrollIntoView).toHaveBeenCalledWith({ block: 'center' }))
   apiRequest.mockRejectedValueOnce(new Error('재시도 필요'))
   click('카드 만들기')
   await screen.findByText('카드를 만들지 못했어요. 재시도 필요')

@@ -115,7 +115,7 @@ test('공동 문서를 생성·수정하며 드로잉은 원격 선을 렌더링
   fireEvent.change(editor, { target: { value: '처음 다른 내용 끝' } })
   expect(providers.at(-1).document.getText('content').toString()).toBe('처음 다른 내용 끝')
   click('그림')
-  const canvas = screen.getByLabelText('공동 드로잉 캔버스')
+  const canvas = await screen.findByLabelText('공동 드로잉 캔버스')
   act(() => providers.at(-1).onSynced({ state: true }))
   canvas.setPointerCapture = vi.fn()
   canvas.hasPointerCapture = () => true
@@ -125,7 +125,7 @@ test('공동 문서를 생성·수정하며 드로잉은 원격 선을 렌더링
   fireEvent.pointerUp(canvas, { pointerId: 1, clientX: 20, clientY: 20 })
   const strokes = providers.at(-1).document.getArray('strokes')
   act(() => strokes.push([[[0, 0], [1, 1]]]))
-  expect(context.lineTo).toHaveBeenCalledWith(960, 540)
+  await waitFor(() => expect(context.lineTo).toHaveBeenCalledWith(960, 540))
   click('전체 지우기')
   expect(strokes.length).toBe(0)
   click('삭제')
