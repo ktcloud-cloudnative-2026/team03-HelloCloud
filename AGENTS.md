@@ -43,7 +43,9 @@
 *   클러스터를 손으로 바꾸지 않는다. 예외는 kubeadm, CNI, Argo CD 설치와
     시크릿 생성이며 절차는 `deploy/cluster/`에 둔다. 한 번 돌고 지우는 측정
     도구(부하 테스트 k6 Job)도 예외다. 파일은 `deploy/loadtest/`, 실행 · 삭제
-    절차는 `docs/observability.md`에 두고, 끝나면 지운다. dev 샘플 데이터를
+    절차는 `docs/observability.md`에 두고, 끝나면 지운다. 측정하는 동안만
+    거는 dev 장애 주입 VirtualService(`deploy/loadtest/resilience/`)도 같다.
+    dev 샘플 데이터를
     만드는 k6 Job도 같다(파일 `deploy/seed/`, 절차 `docs/erd/README.md`).
     통합 테스트 newman Job도 같다(파일 `deploy/integration/`, 절차
     `docs/api/README.md`).
