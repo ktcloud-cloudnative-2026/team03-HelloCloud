@@ -953,3 +953,17 @@ dev user의 내부 조직 멤버십 조회는 Istio 정책으로 보호합니다
 호출할 수 있습니다. 기존 사용자 토큰 검사도 적용됩니다. Gateway와 관측에서 쓰는 공개 경로는
 기존대로 연결할 수 있도록 워크로드 전체 STRICT 대신 내부 경로에서 mTLS 신원을 요구합니다.
 정책을 롤백할 때는 `istioInternalMembershipPolicy`를 켠 커밋을 먼저 되돌립니다.
+
+## Kyverno dev 검증 및 제거
+
+1. `kyverno-dev`를 먼저 동기화하고 컨트롤러와 정책 CRD의 준비 상태를 확인합니다.
+2. `kyverno-ds03-dev`를 동기화합니다. 생성된 ValidatingWebhookConfiguration에서
+   DS-03 Deployment 검사의 네임스페이스 범위가 `kyverno-ds03-test`로 제한되는지
+   확인합니다. 테스트 네임스페이스 안에서는 정상 1건 통과와 위반 3건 거부를,
+   밖에서는 같은 위반 매니페스트가 DS-03으로 거부되지 않는지 서버 측 dry-run으로 확인합니다.
+3. 제거할 때는 `kyverno-ds03-dev` 앱과 검증 정책부터 정리합니다. 그다음
+   `kyverno-dev`의 컨트롤러 Deployment를 0개로 줄이고 종료를 확인합니다.
+4. Kyverno가 만든 ValidatingWebhookConfiguration과 MutatingWebhookConfiguration의
+   `clientConfig.service`를 확인하고, 이번 Kyverno의 서비스로 연결되는 항목만 정리합니다.
+   해당 서비스로 연결되는 웹훅이 남아 있지 않은 것을 확인한 뒤 `kyverno-dev` 앱을 제거합니다.
+   Argo CD 앱 삭제만으로 Helm의 `pre-delete` 훅이 실행된다고 가정하지 않습니다.
