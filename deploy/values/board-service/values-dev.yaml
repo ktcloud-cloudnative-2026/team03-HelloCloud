@@ -1,0 +1,8 @@
+replicaCount: 1
+istioSidecarInjection: true
+serviceAccount:
+  create: true
+istioInternalCallers:
+  - chat-service
+image:
+  tag: dc1b5a8

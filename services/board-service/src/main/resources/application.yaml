@@ -1,0 +1,38 @@
+server:
+  port: 8083
+spring:
+  application:
+    name: board-service
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${OIDC_ISSUER_URI}
+logging:
+  structured:
+    format:
+      console: com.ideaconnection.common.logging.JsonLogFormatter
+management:
+  endpoints:
+    web:
+      base-path: /
+      discovery:
+        enabled: false
+      exposure:
+        include: health,prometheus
+      path-mapping:
+        prometheus: metrics
+  endpoint:
+    health:
+      probes:
+        enabled: true
+  metrics:
+    distribution:
+      # p95 응답 시간을 계산하려면 응답 시간을 구간별로 세어 둬야 한다
+      percentiles-histogram:
+        "[http.server.requests]": true
+organization-service-url: ${USER_SERVICE_URL:http://user-service}

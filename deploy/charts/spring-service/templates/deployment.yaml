@@ -59,9 +59,11 @@ spec:
           volumeMounts:
             - name: tmp
               mountPath: /tmp
+          {{- if not .Values.worker }}
           ports:
             - name: http
               containerPort: {{ .Values.containerPort }}
+          {{- end }}
           {{- if or .Values.env .Values.extraEnv }}
           env:
             {{- with .Values.env }}
@@ -75,12 +77,14 @@ spec:
           envFrom:
             {{- toYaml . | nindent 12 }}
           {{- end }}
+          {{- if not .Values.worker }}
           startupProbe:
             {{- toYaml .Values.startupProbe | nindent 12 }}
           livenessProbe:
             {{- toYaml .Values.livenessProbe | nindent 12 }}
           readinessProbe:
             {{- toYaml .Values.readinessProbe | nindent 12 }}
+          {{- end }}
           resources:
             {{- toYaml .Values.resources | nindent 12 }}
           {{- with .Values.securityContext }}
