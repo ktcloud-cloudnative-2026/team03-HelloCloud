@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.*;
 
 import com.ideaconnection.common.error.ApiException;
 import com.sun.net.httpserver.HttpServer;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.util.concurrent.atomic.AtomicReference;
@@ -36,7 +37,9 @@ class MembershipClientTest {
     server.start();
     client =
         new MembershipClient(
-            "http://127.0.0.1:" + server.getAddress().getPort(), new ObjectMapper());
+            "http://127.0.0.1:" + server.getAddress().getPort(),
+            new ObjectMapper(),
+            new SimpleMeterRegistry());
   }
 
   @AfterEach
