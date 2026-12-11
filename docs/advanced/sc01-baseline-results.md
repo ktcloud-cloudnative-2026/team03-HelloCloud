@@ -381,6 +381,10 @@ k6 결과와 Prometheus 서버 지표를 교차 검증했습니다.
 | 서비스 파드 수 변동 | 없음 | 없음 | 없음 |
 | 교차 검증 | PASS | PASS | PASS |
 
+- 총 요청 수: k6 132,279건 / Prometheus(user-service 기준) 약 132,283건
+- 총 요청 수 차이: 약 4건(약 0.003%)
+- 회차별 처리량 차이: 0.02% 이하
+
 k6의 읽기 API 요청 3개 중 2개는 user-service,
 1개는 file-service로 전달됩니다.
 
