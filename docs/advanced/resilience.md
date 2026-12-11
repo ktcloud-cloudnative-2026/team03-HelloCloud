@@ -81,7 +81,7 @@ user-service만 2초 늦추는 장애 주입(Istio, dev)으로 적용 전후를 
 | 대조군 `GET /api/users/me` | 변화 없음 |
 | 카드 만들기를 두 번 보냈을 때 | 카드 1개 (RS-02, US-09) |
 
-Java 서비스와 chat은 `/metrics`에 차단기 상태(`resilience4j_circuitbreaker_state`)와 다시 시도 횟수(`resilience4j_retry_calls_total`)를 같은 이름으로 내보냅니다. `name="user-membership"`으로 찾습니다. dev Grafana 「HelloCloud 부하 테스트」 대시보드 맨 아래 "서비스 → user 소속 확인" 줄에서 차단기 열림(파드별) · 호출 결과 · 다시 시도 · 평균 시간을 봅니다.
+Java 서비스와 chat은 `/metrics`에 차단기 상태(`resilience4j_circuitbreaker_state`)와 다시 시도 횟수(`resilience4j_retry_calls_total`)를 같은 이름으로 내보냅니다. `name="user-membership"`으로 찾습니다. dev Grafana 「HelloCloud 부하 테스트」 대시보드 맨 아래 "서비스 → user 소속 확인" 줄에서 차단기 상태(파드별, 0 닫힘 · 0.5 시험 중 · 1 열림) · 호출 결과 · 다시 시도 · 평균 시간을 봅니다.
 
 ## 7. 정할 것
 

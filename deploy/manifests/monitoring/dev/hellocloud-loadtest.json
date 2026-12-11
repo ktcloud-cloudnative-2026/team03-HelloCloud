@@ -859,8 +859,8 @@
     {
       "id": 21,
       "type": "timeseries",
-      "title": "차단기 열림 (파드별)",
-      "description": "1이면 열림: user를 부르지 않고 바로 503을 돌려준다. 차단기는 파드마다 따로 판단한다(file · board · calendar · notification · chat)",
+      "title": "차단기 상태 (파드별)",
+      "description": "0 닫힘(정상) · 0.5 시험 중(half_open, 열린 뒤 10초가 지나 3건으로 user를 다시 확인) · 1 열림(user를 부르지 않고 바로 503). 차단기는 파드마다 따로 판단한다(file · board · calendar · notification · chat)",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -891,6 +891,10 @@
                 "value": null
               },
               {
+                "color": "orange",
+                "value": 0.5
+              },
+              {
                 "color": "red",
                 "value": 1
               }
@@ -915,7 +919,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "max by (job, pod)(resilience4j_circuitbreaker_state{name=\"user-membership\", state=\"open\"})",
+          "expr": "max by (job, pod)(resilience4j_circuitbreaker_state{name=\"user-membership\", state=\"open\"}) + 0.5 * max by (job, pod)(resilience4j_circuitbreaker_state{name=\"user-membership\", state=\"half_open\"})",
           "legendFormat": "{{job}} {{pod}}"
         }
       ]
