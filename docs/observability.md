@@ -10,8 +10,64 @@
 |---|---|---|---|
 | 지표 | Prometheus | 서비스의 `/metrics`, 쿠버네티스 상태(kube-state-metrics), 노드(node-exporter), DB VM exporter(9100 · 9104 · 9216 · 9121) | dev · prod (prod DB 지표는 11/25 설치, #235) |
 | 화면 | Grafana | 위 지표와 로그를 한 화면에서 조회. port-forward로 접속 | dev · prod |
-| 로그 | Loki + Alloy | 모든 파드의 로그 | dev |
-| 알림 | AlertManager → Discord | 경보 규칙에 걸린 상태 | dev |
+| 로그 | Loki + Alloy | 모든 파드의 로그 | dev · prod |
+| 알림 | AlertManager → Discord (dev는 앱 채팅 채널에도, US-19) | 경보 규칙에 걸린 상태 | dev · prod |
+
+### 모니터링 통신 목록 (NetworkPolicy, NS-04)
+
+NetworkPolicy로 "기본은 막고 필요한 것만 연다"(NS-04)를 걸면 목록에 없는 통신은 막힙니다. 모니터링 통신이 빠지면
+장애가 나도 대시보드가 비고 경보가 오지 않습니다. 아래는 12/11 dev 실제 수집 대상(`up`)과 설정 파일에서 뽑은 목록입니다.
+포트는 Service 포트가 아니라 파드가 실제로 받는 포트입니다(NetworkPolicy는 이 포트로 판단).
+
+```
+ [앱 파드] ◀── 수집 ── Prometheus ──▶ Alertmanager ──▶ Discord(외부) · notification(dev)
+ [노드 · DB VM] ◀ 수집 ┘    ▲ 조회
+                         Grafana ── 조회 ──▶ Loki ◀── 로그 ── Alloy
+        (monitoring namespace)          (logging namespace)
+```
+
+**들어오는 쪽** (막는 namespace에서 열어 줄 것)
+
+| 받는 곳 | 포트 | 보내는 곳 | 왜 |
+|---|---|---|---|
+| ideaconnection-dev · prod 앱 파드 | user 8081 · file 8082 · board 8083 · calendar 8084 · notification 8085 · document 8086 · meeting 8087 · chat 3000 | monitoring / Prometheus | `/metrics` 수집 |
+| ideaconnection-dev / notification-service | 8085 | monitoring / Alertmanager | 경보를 앱 채팅 채널로 전달(US-19, dev만) |
+| kube-system / coredns | 9153 | monitoring / Prometheus | DNS 지표 |
+| logging / Loki | 3100 | logging / Alloy, monitoring / Grafana | 로그 저장 · 검색 |
+| monitoring / Prometheus | 9090 | monitoring / Grafana | 그래프 조회 |
+| monitoring / Alertmanager | 9093 | monitoring / Prometheus | 경보 전달 |
+| monitoring / kube-state-metrics 8080 · Grafana 3000 · Prometheus · Alertmanager 8080(설정 다시 읽기) | 왼쪽 | monitoring / Prometheus | 모니터링 도구 자기 지표 |
+| monitoring / prometheus-operator | 10250 | API 서버(노드 IP) | 설정 검사 웹훅 |
+
+**나가는 쪽** (monitoring · logging namespace의 나가는 통신을 막을 때 열어 줄 것)
+
+| 보내는 곳 | 받는 곳 | 포트 | 왜 |
+|---|---|---|---|
+| 모든 파드 | kube-system / coredns | 53 (UDP · TCP) | 이름 찾기. 빠지면 전부 멈춤 |
+| Prometheus | 위 표의 앱 · 모니터링 파드 | 위 표 | 수집 |
+| Prometheus | 노드 IP (dev .11 ~ .13, prod .21 ~ .23) | 10250 kubelet · 9100 node-exporter · 6443 API 서버 | 노드 · 컨테이너 지표 |
+| Prometheus | DB VM (dev .10, prod .20) | 9100 · 9104 MySQL · 9216 MongoDB · 9121 Redis | DB VM 지표 |
+| Prometheus | 부하 발생기 VM (.40, dev만) | 9100 | 부하 발생기 지표 |
+| Alertmanager | discord.com (외부) | 443 | 경보 → Discord |
+| Alertmanager | ideaconnection-dev / notification-service | 8085 | 경보 → 앱 채팅(dev만) |
+| Grafana | Prometheus · Loki | 9090 · 3100 | 조회 |
+| Alloy | Loki | 3100 | 로그 보내기 |
+| Alloy · kube-state-metrics · prometheus-operator | API 서버(노드 IP) | 6443 | Alloy는 파일이 아니라 API 서버로 파드 로그를 읽음 |
+
+- kubelet · node-exporter · API 서버는 파드가 아니라 노드 네트워크에서 돌아서 파드 이름표로 고를 수 없습니다. 노드 IP(ipBlock)로 엽니다.
+- Grafana 접속(port-forward)은 파드 안쪽으로 바로 연결돼 NetworkPolicy를 거치지 않습니다.
+- prod는 앱이 user · file · chat이고 부하 발생기 · 앱 채팅 경보가 없습니다. 정책을 걸기 전에 prod에서도 아래 확인 식으로 대상을 다시 봅니다.
+
+**정책을 건 뒤 확인**
+
+```promql
+# 수집이 막힌 대상 수. 0이어야 한다. 1 이상이면 up == 0으로 어느 대상인지 본다
+count(up == 0)
+# 대상 목록 (instance에 IP:포트)
+group by (job, namespace, instance)(up)
+```
+
+Loki에 최근 로그가 계속 들어오는지, 시험 경보가 Discord(dev는 앱 채팅에도)에 오는지도 같이 봅니다.
 
 ## 1. 공통 지표 (모든 서비스) — 골든 시그널: 지연 · 트래픽 · 에러 · 포화
 
