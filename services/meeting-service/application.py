@@ -60,13 +60,23 @@ async def lifespan(app):
                     transcript_status varchar(12), transcript text
                 );
                 alter table meetings add column if not exists transcript_attempts integer not null default 0;
+                alter table meetings add column if not exists transcript_queued_at timestamptz;
                 create index if not exists meetings_org on meetings (org_id, created_at desc);
                 create table if not exists meeting_participants (
                     meeting_id uuid references meetings(id) on delete cascade,
                     user_id varchar(64), primary key (meeting_id, user_id)
                 );
             """)
-        yield
+        recovery = asyncio.create_task(recover_pending_transcripts()) if app.state.redis else None
+        try:
+            yield
+        finally:
+            if recovery:
+                recovery.cancel()
+                try:
+                    await recovery
+                except asyncio.CancelledError:
+                    pass
     if app.state.redis:
         await app.state.redis.aclose()
 
@@ -136,7 +146,7 @@ def room_egress(name):
              "MEETING_S3_SECRET_KEY")
     settings = [os.getenv(key) for key in names]
     if not all(settings) or app.state.redis is None:
-        return None
+        raise HTTPException(503, "회의 녹음 설정이 준비되지 않았습니다.")
     endpoint, bucket, access, secret = settings
     storage = api.S3Upload(endpoint=endpoint, bucket=bucket, access_key=access, secret=secret,
                            region=os.getenv("MEETING_S3_REGION", "us-east-1"), force_path_style=True)
@@ -147,6 +157,34 @@ def room_egress(name):
     return api.RoomEgress(room=api.RoomCompositeEgressRequest(
         room_name=name, audio_only=True, file_outputs=[output],
     ))
+
+
+async def queue_pending_transcripts():
+    async with database() as connection:
+        cursor = await connection.execute(
+            """select id from meetings where transcript_status = 'PENDING'
+               and transcript_queued_at is null for update skip locked""",
+        )
+        for row in await cursor.fetchall():
+            meeting_id = row["id"]
+            await app.state.redis.xadd("meeting-audio", {
+                "meetingId": str(meeting_id), "audioPath": recording_key(room_name(meeting_id)),
+            })
+            await connection.execute(
+                "update meetings set transcript_queued_at = now() where id = %s", (meeting_id,),
+            )
+
+
+async def recover_pending_transcripts():
+    while True:
+        try:
+            await queue_pending_transcripts()
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            import logging
+            logging.exception("Failed to enqueue pending meeting transcripts")
+        await asyncio.sleep(10)
 
 
 @app.get("/health/liveness")
@@ -196,11 +234,13 @@ async def join(meeting_id: UUID, user=Depends(current_user)):
         name = room_name(meeting_id)
         egress = room_egress(name)
         async with api.LiveKitAPI(address, key, secret) as livekit:
-            if not meeting["room_created"]:
+            rooms = await livekit.room.list_rooms(api.ListRoomsRequest(names=[name]))
+            if not rooms.rooms:
                 await livekit.room.create_room(api.CreateRoomRequest(
                     name=name, max_participants=8, empty_timeout=300, departure_timeout=30,
-                    **({"egress": egress} if egress else {}),
+                    egress=egress,
                 ))
+            if not meeting["room_created"]:
                 await connection.execute("update meetings set room_created = true where id = %s", (meeting_id,))
             participants = await livekit.room.list_participants(api.ListParticipantsRequest(room=name))
             identities = {participant.identity for participant in participants.participants}
@@ -279,11 +319,13 @@ async def webhook(request: Request):
         elif app.state.redis:
             cursor = await connection.execute(
                 """update meetings set transcript_status = 'PENDING'
-                   where id = %s and (transcript_status is null or transcript_status = 'PENDING')
+                   where id = %s and transcript_status is null
                    returning id""", (meeting_id,),
             )
             pending = await cursor.fetchone() is not None
     if pending:
-        await app.state.redis.xadd("meeting-audio",
-            {"meetingId": str(meeting_id), "audioPath": recording_key(name)})
+        try:
+            await queue_pending_transcripts()
+        except Exception as error:
+            raise HTTPException(503, "전사 작업 등록이 지연되고 있습니다.") from error
     return Response(status_code=204)

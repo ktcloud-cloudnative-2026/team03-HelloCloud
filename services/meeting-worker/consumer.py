@@ -46,6 +46,7 @@ def process(model, s3, storage_bucket, payload):
             return True
         if status == "FAILED" or attempts >= 3:
             db.execute("update meetings set transcript_status = 'FAILED' where id = %s", (meeting_id,))
+            s3.delete_object(Bucket=storage_bucket, Key=key)
             return True
 
         db.execute(
@@ -71,6 +72,7 @@ def process(model, s3, storage_bucket, payload):
             logging.exception("Meeting transcription failed for %s", meeting_id)
             if attempts < 2:
                 raise
+            s3.delete_object(Bucket=storage_bucket, Key=key)
             return True
         s3.delete_object(Bucket=storage_bucket, Key=key)
     return True
