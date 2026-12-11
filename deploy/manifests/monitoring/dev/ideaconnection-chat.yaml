@@ -22,7 +22,8 @@ spec:
         matchType: "!~"
         value: "notification-service"
     groupBy: [alertname, namespace, job]
-    groupWait: 10s
+    # US-19 "5초 안에 도착" 기준 때문에 첫 전달은 1초로 둔다. 같은 묶음 다시 보내기만 늘린다
+    groupWait: 1s
     groupInterval: 1m
     repeatInterval: 4h
   receivers:
