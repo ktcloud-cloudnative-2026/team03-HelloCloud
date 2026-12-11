@@ -1,0 +1,100 @@
+name: SonarQube (web)
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+    paths:
+      - 'services/web/**'
+      - '.github/workflows/sonarqube-web.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sonar-web-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  web:
+    name: SonarQube web
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      SONAR_ORGANIZATION: ${{ vars.SONAR_ORGANIZATION }}
+      SONAR_WEB_PROJECT_KEY: ${{ vars.SONAR_WEB_PROJECT_KEY }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+
+      # Keep the job present on every PR so it can be used as a required check.
+      - name: Select web analysis
+        id: scope
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_REPOSITORY: ${{ github.event.pull_request.head.repo.full_name }}
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+        shell: bash
+        run: |
+          if [[ "$EVENT" == pull_request ]]; then
+            files=$(git diff --name-only "$BASE_SHA...HEAD")
+            if ! grep -qE '^(services/web/|\.github/workflows/sonarqube-web\.yml$)' <<< "$files"; then
+              echo "::notice::No web analysis inputs changed."
+              exit 0
+            fi
+            if [[ "$HEAD_REPOSITORY" != "$GITHUB_REPOSITORY" || "$PR_AUTHOR" == 'dependabot[bot]' || "$GITHUB_ACTOR" == 'dependabot[bot]' ]]; then
+              echo "::notice::SonarQube analysis skipped because GitHub does not provide this PR with the repository secret."
+              exit 0
+            fi
+          fi
+          echo "analyze=true" >> "$GITHUB_OUTPUT"
+
+      - name: Check SonarQube configuration
+        if: steps.scope.outputs.analyze == 'true'
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        run: |
+          : "${SONAR_TOKEN:?SONAR_TOKEN is unavailable}"
+          : "${SONAR_ORGANIZATION:?SONAR_ORGANIZATION is missing}"
+          : "${SONAR_WEB_PROJECT_KEY:?SONAR_WEB_PROJECT_KEY is missing}"
+
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        if: steps.scope.outputs.analyze == 'true'
+        with:
+          node-version: '22.23.5'
+          package-manager-cache: false
+
+      - name: Test web and generate LCOV
+        if: steps.scope.outputs.analyze == 'true'
+        working-directory: services/web
+        run: |
+          npm ci
+          mkdir -p coverage
+          node --experimental-vm-modules --test --experimental-test-coverage \
+            --test-coverage-include='src/**' \
+            --test-reporter=spec --test-reporter-destination=stdout \
+            --test-reporter=lcov --test-reporter-destination=coverage/lcov.info \
+            tests/*.test.mjs
+          test -s coverage/lcov.info
+          npm run test:ui -- --coverage.enabled --coverage.include='src/**' --coverage.reporter=lcov --coverage.reportsDirectory=coverage/ui
+          test -s coverage/ui/lcov.info
+
+      - name: Analyze web and wait for the Quality Gate
+        if: steps.scope.outputs.analyze == 'true'
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
+        with:
+          projectBaseDir: services/web
+          args: >
+            -Dsonar.organization=${{ env.SONAR_ORGANIZATION }}
+            -Dsonar.projectKey=${{ env.SONAR_WEB_PROJECT_KEY }}
+            -Dsonar.sources=src
+            -Dsonar.tests=tests
+            -Dsonar.javascript.lcov.reportPaths=coverage/lcov.info,coverage/ui/lcov.info
+            -Dsonar.qualitygate.wait=true

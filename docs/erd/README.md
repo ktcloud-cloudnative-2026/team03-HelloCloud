@@ -2,7 +2,7 @@
 
 [← README](../../README.md)
 
-기본 프로젝트 범위(user, chat, file)의 ERD입니다. 처음 세운 전체 범위는 [심화 프로젝트 ERD](../advanced/erd/)에 남겨 두었습니다.
+기본 프로젝트 범위(user, chat, file)의 ERD입니다. 심화 프로젝트는 [심화 프로젝트 ERD](../advanced/erd/)에 있습니다.
 
 서비스마다 자기 DB를 가집니다. 다른 서비스의 DB는 직접 읽지 않고 API를 호출합니다.
 

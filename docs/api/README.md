@@ -2,15 +2,16 @@
 
 [← 기술 스택](../tech-stack.md) · [README](../../README.md)
 
-기본 프로젝트 범위(user, chat, file)의 API 명세입니다. 처음 세운 전체 범위는 [심화 프로젝트 API 명세](../advanced/api/)에 남겨 두었습니다.
+기본 프로젝트 범위(user, chat, file)의 API 명세입니다. 심화 프로젝트는 [심화 프로젝트 API 명세](../advanced/api/)에 있습니다.
 
 서비스마다 파일 하나에 주소, 권한, 요청, 응답, 에러, 요구사항 ID를 표로 정리합니다. 원본은 노션의 서비스별 ERD · API 페이지입니다. 바꿀 때는 PR로 바꾸고, 그 API를 쓰는 서비스 담당자에게 알립니다.
 
 | 서비스 | 첫 경로 | API 수 | 요구사항 | 파일 |
 |---|---|---|---|---|
-| user | `/api/users`, `/api/orgs`, `/api/invitations` | 9 | US-01 ~ US-05 | [user.md](user.md) |
+| user | `/api/users`, `/api/orgs`, `/api/invitations` | 10 | US-01 ~ US-05 | [user.md](user.md), [조직 이름 변경](team-work.md) |
 | chat | `/api/chat` | 13 (WebSocket 1 포함) | US-06, US-07, US-10, US-11 | [chat.md](chat.md) |
 | file | `/api/files` | 6 | US-08, US-12 | [file.md](file.md) |
+| T4 업무 관리 · 캘린더 | `/api/boards/{orgId}/cards`, `/api/calendars/{orgId}/events` | 8 | US-13, US-15, US-16, US-20, US-21 | [team-work.md](team-work.md) |
 | 내부 | `/internal/users` | 1 | US-04, US-05 | 이 문서의 [서비스끼리 쓰는 내부 API](#서비스끼리-쓰는-내부-api) |
 
 ## 공통 규칙

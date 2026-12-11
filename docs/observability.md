@@ -10,8 +10,64 @@
 |---|---|---|---|
 | 지표 | Prometheus | 서비스의 `/metrics`, 쿠버네티스 상태(kube-state-metrics), 노드(node-exporter), DB VM exporter(9100 · 9104 · 9216 · 9121) | dev · prod (prod DB 지표는 11/25 설치, #235) |
 | 화면 | Grafana | 위 지표와 로그를 한 화면에서 조회. port-forward로 접속 | dev · prod |
-| 로그 | Loki + Alloy | 모든 파드의 로그 | dev |
-| 알림 | AlertManager → Discord | 경보 규칙에 걸린 상태 | dev |
+| 로그 | Loki + Alloy | 모든 파드의 로그 | dev · prod |
+| 알림 | AlertManager → Discord (dev는 앱 채팅 채널에도, US-19) | 경보 규칙에 걸린 상태 | dev · prod |
+
+### 모니터링 통신 목록 (NetworkPolicy, NS-04)
+
+NetworkPolicy로 "기본은 막고 필요한 것만 연다"(NS-04)를 걸면 목록에 없는 통신은 막힙니다. 모니터링 통신이 빠지면
+장애가 나도 대시보드가 비고 경보가 오지 않습니다. 아래는 12/11 dev 실제 수집 대상(`up`)과 설정 파일에서 뽑은 목록입니다.
+포트는 Service 포트가 아니라 파드가 실제로 받는 포트입니다(NetworkPolicy는 이 포트로 판단).
+
+```
+ [앱 파드] ◀── 수집 ── Prometheus ──▶ Alertmanager ──▶ Discord(외부) · notification(dev)
+ [노드 · DB VM] ◀ 수집 ┘    ▲ 조회
+                         Grafana ── 조회 ──▶ Loki ◀── 로그 ── Alloy
+        (monitoring namespace)          (logging namespace)
+```
+
+**들어오는 쪽** (막는 namespace에서 열어 줄 것)
+
+| 받는 곳 | 포트 | 보내는 곳 | 왜 |
+|---|---|---|---|
+| ideaconnection-dev · prod 앱 파드 | user 8081 · file 8082 · board 8083 · calendar 8084 · notification 8085 · document 8086 · meeting 8087 · chat 3000 | monitoring / Prometheus | `/metrics` 수집 |
+| ideaconnection-dev / notification-service | 8085 | monitoring / Alertmanager | 경보를 앱 채팅 채널로 전달(US-19, dev만) |
+| kube-system / coredns | 9153 | monitoring / Prometheus | DNS 지표 |
+| logging / Loki | 3100 | logging / Alloy, monitoring / Grafana | 로그 저장 · 검색 |
+| monitoring / Prometheus | 9090 | monitoring / Grafana | 그래프 조회 |
+| monitoring / Alertmanager | 9093 | monitoring / Prometheus | 경보 전달 |
+| monitoring / kube-state-metrics 8080 · Grafana 3000 · Prometheus · Alertmanager 8080(설정 다시 읽기) | 왼쪽 | monitoring / Prometheus | 모니터링 도구 자기 지표 |
+| monitoring / prometheus-operator | 10250 | API 서버(노드 IP) | 설정 검사 웹훅 |
+
+**나가는 쪽** (monitoring · logging namespace의 나가는 통신을 막을 때 열어 줄 것)
+
+| 보내는 곳 | 받는 곳 | 포트 | 왜 |
+|---|---|---|---|
+| 모든 파드 | kube-system / coredns | 53 (UDP · TCP) | 이름 찾기. 빠지면 전부 멈춤 |
+| Prometheus | 위 표의 앱 · 모니터링 파드 | 위 표 | 수집 |
+| Prometheus | 노드 IP (dev .11 ~ .13, prod .21 ~ .23) | 10250 kubelet · 9100 node-exporter · 6443 API 서버 | 노드 · 컨테이너 지표 |
+| Prometheus | DB VM (dev .10, prod .20) | 9100 · 9104 MySQL · 9216 MongoDB · 9121 Redis | DB VM 지표 |
+| Prometheus | 부하 발생기 VM (.40, dev만) | 9100 | 부하 발생기 지표 |
+| Alertmanager | discord.com (외부) | 443 | 경보 → Discord |
+| Alertmanager | ideaconnection-dev / notification-service | 8085 | 경보 → 앱 채팅(dev만) |
+| Grafana | Prometheus · Loki | 9090 · 3100 | 조회 |
+| Alloy | Loki | 3100 | 로그 보내기 |
+| Alloy · kube-state-metrics · prometheus-operator | API 서버(노드 IP) | 6443 | Alloy는 파일이 아니라 API 서버로 파드 로그를 읽음 |
+
+- kubelet · node-exporter · API 서버는 파드가 아니라 노드 네트워크에서 돌아서 파드 이름표로 고를 수 없습니다. 노드 IP(ipBlock)로 엽니다.
+- Grafana 접속(port-forward)은 파드 안쪽으로 바로 연결돼 NetworkPolicy를 거치지 않습니다.
+- prod는 앱이 user · file · chat이고 부하 발생기 · 앱 채팅 경보가 없습니다. 정책을 걸기 전에 prod에서도 아래 확인 식으로 대상을 다시 봅니다.
+
+**정책을 건 뒤 확인**
+
+```promql
+# 수집이 막힌 대상 수. 0이어야 한다. 1 이상이면 up == 0으로 어느 대상인지 본다
+count(up == 0)
+# 대상 목록 (instance에 IP:포트)
+group by (job, namespace, instance)(up)
+```
+
+Loki에 최근 로그가 계속 들어오는지, 시험 경보가 Discord(dev는 앱 채팅에도)에 오는지도 같이 봅니다.
 
 ## 1. 공통 지표 (모든 서비스) — 골든 시그널: 지연 · 트래픽 · 에러 · 포화
 
@@ -23,16 +79,17 @@ chat(NestJS) 모두 같은 이름으로 씁니다. Prometheus가 숫자를 가�
 
 | 지표 | 이름(Prometheus) | 대시보드 |
 |---|---|---|
-| 요청 수 | `sum by (job)(rate(http_server_requests_seconds_count{uri!="/metrics", uri!~"/health.*"}[5m]))` | Explore |
-| 에러율 | 위 식에 `status=~"5.."`를 더한 값 ÷ 위 식. 5xx가 없으면 No data | Explore |
-| 응답 시간(p95) | `histogram_quantile(0.95, sum by (job, le)(rate(http_server_requests_seconds_bucket{uri!="/metrics", uri!~"/health.*"}[5m])))` (아래) | Explore |
-| CPU · 메모리 · 재시작 수 | CPU: `sum by (pod)(rate(container_cpu_usage_seconds_total{namespace="ideaconnection-dev", container!=""}[5m]))` (누적값이라 `rate()`로 초당 사용량을 봅니다). 메모리: `container_memory_working_set_bytes`. 재시작: `kube_pod_container_status_restarts_total` | 기본 대시보드 Kubernetes / Compute Resources / Namespace (Pods) |
+| 요청 수 | `sum by (job)(rate(http_server_requests_seconds_count{uri!="/metrics", uri!~"/health.*"}[5m]))` | IdeaConnection 서비스 |
+| 에러율 | 위 식에 `status=~"5.."`를 더한 값 ÷ 위 식. 5xx가 없으면 시계열이 없어 `or (위 식) * 0`으로 0을 채움(8장) | IdeaConnection 서비스 |
+| 응답 시간(p95) | `histogram_quantile(0.95, sum by (job, le)(rate(http_server_requests_seconds_bucket{uri!="/metrics", uri!~"/health.*"}[5m])))` (아래) | IdeaConnection 서비스 |
+| CPU · 메모리 · 재시작 수 | CPU: `sum by (pod)(rate(container_cpu_usage_seconds_total{namespace="ideaconnection-dev", container!=""}[5m]))` (누적값이라 `rate()`로 초당 사용량을 봅니다). 메모리: `container_memory_working_set_bytes`. 재시작: `kube_pod_container_status_restarts_total` | IdeaConnection 서비스 (기본 대시보드 Kubernetes / Compute Resources / Namespace (Pods)도 가능) |
 
 - p95: Spring은 기본으로 응답 시간을 구간별로 세지 않아 `_bucket`이 없습니다. 그래서 user, file의
   `application.yaml`에 `management.metrics.distribution.percentiles-histogram`을 켰습니다(#124).
   사람이 보낸 요청이 없으면 선이 비고, 파드가 새로 뜬 직후 첫 요청들은 준비 과정 때문에 느려서
   p95가 크게 나옵니다. 부하 테스트는 몇 분 워밍업한 뒤 잽니다.
-- chat(NestJS)은 prom-client로 같은 이름(`http_server_requests_seconds`)과 구간을 직접 만듭니다(#199).
+- chat(NestJS)은 prom-client로 같은 이름(`http_server_requests_seconds`)을 직접 만듭니다(#199). 다만 구간 경계가
+  Spring과 달라서(chat 0.5초, Spring 0.447 · 0.537초) 여러 서비스를 합친 p95는 계산하지 않고 서비스별로 봅니다.
   WebSocket 연결 수는 `chat_websocket_connections`(파드별)로 봅니다.
 
 ## 2. 업무 지표 (서비스별) — [성공 기준](plan.md#5-성공-기준-숫자로)에서
@@ -367,6 +424,7 @@ k6(가상 사용자를 만들어 요청을 계속 보내는 도구)로 user · f
   로그인 화면을 거치므로 켜지 않습니다(dev는 꺼져 있음).
 - 테스트 계정: 테스트 조직에 속하고, 그 조직에 파일이 몇 개 있어야 합니다. 조직 번호는 `run.env`의 `ORG_ID`에
   적습니다. 계정이 그 조직에 없으면 k6가 시작하자마자 멈춥니다.
+- dev의 문서·회의 API도 `k6-loadtest` 토큰을 허용해 배포 후 실제 요청을 검증합니다. prod는 웹 클라이언트만 허용합니다.
 - `loadtest` namespace와 테스트 계정 Secret `k6-loadtest-credentials`(키 `username`, `password`)는 Keycloak 담당이
   손으로 만듭니다(시크릿 생성 예외). 비밀번호는 채팅 · 문서에 쓰지 않고 Secret에만 둡니다.
 - 로그인은 가상 사용자마다 처음 한 번만 합니다. 매번 하면 user · file이 아니라 Keycloak을 재게 됩니다.
@@ -517,6 +575,79 @@ user 파드별 초당 요청 수를 외부 요청과 내부 호출(`/internal/�
 한계: 파드 3개가 함께 받은 시간이 약 1분뿐입니다(HPA가 부하 6분째에 셋째 파드를 띄움). 1회 측정이고, 스크립트가 함께 뽑는
 "마지막 2분 · 5분 합계"는 셋째 파드가 늦게 떠 비율이 기울어 보이니 위처럼 파드가 다 뜬 뒤의 초당 비율로 봅니다.
 
+### user 지연 시 file · chat 측정 (dev, 심화 S1, #322)
+
+user-service가 느려질 때 file · chat이 같이 느려지거나 실패하는지 봅니다. 제한 시간 · 재시도 · 차단기(#322)를 넣기 전과 후에
+같은 조건으로 재서 비교합니다.
+
+방법: Istio 장애 주입으로 **file · chat이 user를 부를 때만** 2초 늦춥니다. 브라우저 · k6 → user(`/api/users/me`)는 늦추지 않아
+대조군이 됩니다. 앱 코드는 건드리지 않습니다. dev Istio 기본 재시도(`reset-before-request` 2회)는 지연된 요청을 다시 보내지 않아
+결과에 섞이지 않습니다.
+
+| 부르는 API | 안에서 부르는 것 | 지금 제한 시간 | 2초 지연 시 예상 |
+|---|---|---|---|
+| `GET /api/files` | file → user 소속 확인 | 1초 | 약 1초 뒤 503 |
+| `GET /api/chat/channels` | chat → user 소속 확인 | 3초 | 약 2초 늦게 성공 |
+| `GET /api/users/me` | (user 직접, 대조군) | - | 변화 없음 |
+
+파일: [deploy/loadtest/resilience/](../deploy/loadtest/resilience/) (`resilience.js` k6 스크립트, `run.sh` 실행, `fault-user-delay.yaml` 장애 주입).
+k6는 부하 발생기 VM(t3-loadgen)에서, 장애 주입은 dev cp에서 합니다. 워밍업 30초 + 측정 3분, 10명 · 쉬는 시간 1초.
+
+```bash
+# 부하 발생기 VM, 저장소 루트. 비밀번호는 입력만 하고 파일에 쓰지 않는다
+read -rp "Keycloak username: " K6_USERNAME; read -rsp "Keycloak password: " K6_PASSWORD; echo
+export K6_USERNAME K6_PASSWORD
+
+# 1. 지연 없이
+LABEL=before bash deploy/loadtest/resilience/run.sh
+
+# 2. dev cp: 장애 주입 (팀 채널에 시간대를 먼저 알린다)
+kubectl apply -f deploy/loadtest/resilience/fault-user-delay.yaml
+
+# 3. 부하 발생기 VM: 지연 2초 상태로
+LABEL=delay-2s bash deploy/loadtest/resilience/run.sh
+
+# 4. dev cp: 끝나면 바로 지운다
+kubectl delete -f deploy/loadtest/resilience/fault-user-delay.yaml
+kubectl get virtualservice -n ideaconnection-dev   # 남은 것이 없어야 한다
+```
+
+결과는 `deploy/loadtest/resilience/out/<시각>-<LABEL>/result.txt`(대상별 요청 수 · 에러율 · p95 표)에 남습니다.
+측정 구간 시각(KST)은 k6 첫 줄에 찍히니 Grafana 5xx · 지연 패널과 같은 시간대로 맞춰 봅니다.
+
+### 기준 성능 측정 (dev, 심화 S1, SC-01)
+
+2026-12-10 서비스 노드와 분리된 부하 발생기 VM(t3-loadgen)에서
+기존 k6 읽기 API 시나리오를 사용하여 기준 성능을 측정했습니다(#303, #309).
+
+10 · 30 · 50 VU 사전 측정을 거쳐 공식 기준 부하를 50 VU로 선정했습니다.
+워밍업 2분 · 본 측정 5분 · 부하 감소 1분, 쉬는 시간 1초,
+회차 간 대기 3분으로 동일한 조건에서 3회 반복 측정했습니다.
+
+| 지표 | 공식 측정 결과 |
+|---|---:|
+| 가상 사용자 수 | 50 VU |
+| 총 API 요청 수 | 132,279건 |
+| 평균 처리량 | 146.98 RPS |
+| 평균 응답 시간 | 6.45ms |
+| 회차별 p95 평균 | 12.08ms |
+| 회차별 p99 평균 | 15.34ms |
+| API 에러율 | 0.00% |
+| 반복 측정 | 3/3회 PASS |
+| Prometheus 교차 검증 | 3/3회 PASS |
+| 부하 발생기 최대 CPU | 4.2% |
+
+- 측정 전후 배포 이미지와 HPA 설정이 일치했습니다.
+- 측정 중 user · file 파드 수 변동과 HTTP 5xx 오류는 없었습니다.
+- 50 VU는 이후 성능 비교를 위한 기준 부하이며 최대 처리 용량은 아닙니다.
+- p95 · p99는 각 회차 백분위수의 산술평균입니다.
+- SLO 목표값은 본 측정 결과를 참고하여 팀에서 별도 확정합니다(#289).
+
+**SC-01 측정 결과: PASS (2026-12-10)**
+
+상세 측정 조건 · 회차별 결과 · 교차 검증 · 재측정 방법은
+[SC-01 기준 성능 측정 결과](advanced/sc01-baseline-results.md)를 참고합니다.
+
 ## 7. S5 prod 장애 검증 결과 (#241)
 
 2026-11-26 운영 환경에서 수행한 #241 결과입니다. 근거는 [기획서](plan.md)와
@@ -609,3 +740,93 @@ US-07의 수용 기준은 재연결 후 놓친 메시지가 순서대로 누락 
 하나만 지정하며 전체 selector 삭제·강제 삭제·노드 drain은 사용하지 않습니다.
 Redis 중지 전 같은 서버의 복구 명령을 준비하고, 예상 밖 영향이 있으면 즉시 재시작합니다.
 실시간 발표 장애 주입은 팀과 별도 결정하며 확인한 결과와 한계만 설명합니다.
+
+## 8. SLI · SLO (심화 S1, #282)
+
+> SLI는 "무엇을 잴지", SLO는 "얼마면 정상인지"입니다. 목표값은 심화 S1 기준 성능 측정(SC-01, #328)과
+> 아침 첫 요청 시험(#314)을 보고 **12/11 확정**했습니다(#289). S2 경보 정책과 S3 SLO 검증은 이 표를 기준으로 합니다.
+
+### 현황 (2026-12-07, prod)
+
+| 항목 | 상태 |
+|---|---|
+| 직접 만든 경보 | `IdeaConnectionHighErrorRate` 1개 (Discord 연결) |
+| 차트 기본 경보 | 약 30개 묶음. `KubePodCrashLooping` 등이 있지만 Discord로 가지 않음 (`ideaconnection-discord.yaml`의 alertname 조건이 `=`) |
+| 저장된 대시보드 | 차트 기본 대시보드만 있음. 앱 · DB VM 대시보드 없음 → #283 (12/8 dev · prod 반영) |
+| 지표 보관 | `retention: 3d` (prod Prometheus) → 12/9 `7d`로 늘림 (#298) |
+
+### SLI · SLO (12/11 확정, #289)
+
+에러 예산 기간은 7일입니다(아래 "정할 것").
+
+| 대상 | SLI (무엇을 잴지) | SLO | 근거 |
+|---|---|---|---|
+| user · file · chat | 가용성: 5xx가 아닌 요청 비율 | 99.5% 이상 | 50 VU 3회 반복 오류 0%(#328), 부하 200명에서 에러율 최대 0.0013% |
+| user · file · chat | 지연: 응답 시간 p95 (서비스별) | 500ms 이하 | 성공 기준, 50 VU 기준 p95 12.08ms(#328) |
+| chat | 다른 파드 사용자 메시지 전달 시간 | 1초 이하 | 성공 기준, 측정 p95 3ms |
+| user · file · chat | 권한 회수: 탈퇴 후 첫 403까지 | 5초 이하 | 성공 기준, 측정 최대 43ms |
+| DB VM | MySQL · MongoDB · Redis 연결 상태 | 99.5% 이상 | exporter 4개 수집 중 |
+
+### 계산식 (Prometheus)
+
+가용성과 지연은 [1장](#1-공통-지표-모든-서비스--골든-시그널-지연--트래픽--에러--포화)과 같은 지표를 씁니다.
+
+```promql
+# 가용성: 5xx가 아닌 요청 비율 (서비스별, 최근 1일)
+# 5xx가 한 번도 없으면 5xx 시계열이 아예 생기지 않아 결과가 "No data"가 된다.
+# 그래서 5xx 쪽이 비면 같은 서비스의 전체 요청 × 0(= 에러 0건)으로 채운다(`or`)
+1 - (
+  (
+    sum by (job)(rate(http_server_requests_seconds_count{namespace="ideaconnection-prod", status=~"5..", uri!="/metrics", uri!~"/health.*"}[1d]))
+    or
+    sum by (job)(rate(http_server_requests_seconds_count{namespace="ideaconnection-prod", uri!="/metrics", uri!~"/health.*"}[1d])) * 0
+  )
+  /
+  sum by (job)(rate(http_server_requests_seconds_count{namespace="ideaconnection-prod", uri!="/metrics", uri!~"/health.*"}[1d]))
+)
+
+# 지연: p95 (서비스별, 최근 5분)
+histogram_quantile(0.95, sum by (job, le)(rate(http_server_requests_seconds_bucket{namespace="ideaconnection-prod", uri!="/metrics", uri!~"/health.*"}[5m])))
+
+# DB 연결 상태 — 지금 값 (1 = 정상, 0 = 연결 실패). 대시보드 · 경보용
+mysql_up{job="db-vm-mysql"}
+mongodb_up{job="db-vm-mongodb"}
+redis_up{job="db-vm-redis"}
+
+# DB 연결 상태 — 기간 비율 (최근 1일 중 연결된 비율). SLO 99.5% 판정용
+avg_over_time(mysql_up{job="db-vm-mysql"}[1d])
+avg_over_time(mongodb_up{job="db-vm-mongodb"}[1d])
+avg_over_time(redis_up{job="db-vm-redis"}[1d])
+```
+
+- chat 전달 시간과 권한 회수는 Prometheus 지표가 없어 측정 스크립트(6장 · 2장)로 잽니다.
+- **아침 첫 요청 지연도 SLO에 넣습니다.** 사용자가 실제로 겪기 때문입니다. 첫 요청은 부팅 2시간 뒤 약 0.4초,
+  부팅 직후 약 1.1초이고 그다음은 0.1초 안팎입니다(#314). prod는 요청이 적어(7일 file 약 350건) 이 몇 건이 p95를
+  끌어올립니다. 12/11 기준 지난 7일 prod p95는 user 0.34초 · chat 0.45초 · file 0.45~0.54초(0.5초 경계가 없어 정확히
+  판단 못 함, 넘었을 가능성 큼)입니다. 그래서 **#314 대응이 SLO 유지 조건**입니다. 대응 전까지 file은 위험 구간으로 봅니다.
+- 요청이 몇 건뿐이면 파드가 새로 뜬 직후의 첫 요청을 `rate()` · `increase()`가 놓치기도 합니다(시계열이 처음 생길 때의 값은
+  늘어난 양으로 세지 않음). 이때는 누적 값(`_count` · `_sum`)으로 확인합니다(#314 12/11).
+
+### 지표가 없는 구간과 실제 장애 구분
+
+| 상황 | Prometheus에 남는 것 | SLO 계산 |
+|---|---|---|
+| 계획된 종료 (수업 VM 야간 꺼짐) | Prometheus도 같이 꺼져 **기록 자체가 없음** | `rate()` · `avg_over_time()`이 빈 구간을 빼고 계산 → **장애로 세지 않음** |
+| 실제 장애 (Prometheus는 살아 있음) | 5xx 응답, exporter의 `*_up = 0`, 대상의 `up = 0`이 **기록됨** | **장애로 셈** |
+| Prometheus까지 멈춘 장애 | 계획된 종료처럼 기록이 비어 버림 | 자동으로는 구분 안 됨 → 런북 · 장애 기록에 시간을 남기고 따로 반영 |
+
+- 12/8 10:29 dev cp 메모리 부족 때는 API 서버가 멈췄지만 Prometheus는 워커에서 돌고 있었습니다. 이때 수집이 이어졌는지는 S3 장애 탐지 훈련(OB-05)에서 확인합니다.
+- 계획된 종료 · 장애 시간은 Grafana 주석(annotation)으로 대시보드에 표시하는 방안을 S2 경보 정책에서 정합니다.
+
+### 정할 것
+
+- **SLO 기간:** 30일 SLO는 디스크(Prometheus PVC 5Gi · 상한 4GB)에 담을 수 없어 **에러 예산 기간을 7일**로 정했습니다(12/8, #298).
+  보관도 3일에서 7일로 늘렸습니다(12/9). 3일치가 약 392MB라 7일은 약 0.9GB입니다.
+- **측정 시간:** 수업용 VM은 야간에 꺼져 그 시간에는 지표가 없습니다(12/7 19:00 ~ 12/8 09:04, `up{job="apiserver"}`와
+  DB `*_up`이 같은 구간에서 빔). 꺼진 시간을 장애로 세지 않도록 SLO는 서버 가동 시간 기준으로 계산합니다.
+  위 가용성 식은 `rate()`라 데이터가 없는 구간을 자동으로 뺍니다. 위 "지표가 없는 구간과 실제 장애 구분" 참고.
+- **목표값 확정:** 12/11 확정(#289). MTTD 5분 이하 · MTTR 15분 이하도 함께 정했습니다(OB-05).
+- **경보 연결:** 지연 · DB 연결 · 에러 버짓 경보는 S2 경보 정책에서 만듭니다(#298). 응답 시간은 "500ms를 넘은 요청 비율"을
+  가용성과 같은 소진 속도 · 1시간 50건 조건으로 겁니다. Spring에는 0.5초 구간이 없어
+  `management.metrics.distribution.slo.http.server.requests: 500ms`를 먼저 더합니다. 그 전까지는 대시보드로 봅니다.
+  prod는 요청이 1시간 10건 안팎이라 50건 조건으로는 당분간 울리지 않습니다. 그래서 prod는 대시보드와 5xx 건수 경보로 봅니다.

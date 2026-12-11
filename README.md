@@ -9,7 +9,7 @@ kt cloud TECH UP 클라우드네이티브 프로젝트 **PROJECT 4(MSA · 보안
 - 멤버가 나가면 다음 요청부터 바로 접근이 막히고 실시간 연결도 끊깁니다
 - prod: <https://ideaconnection.jpexstudio.com> (이메일 또는 Google 계정으로 가입)
 
-심화 프로젝트에서는 할 일, 일정, 화상 회의, 문서 공동 편집까지 넓힙니다([심화 프로젝트 기획서](docs/advanced/plan.md)).
+심화 프로젝트(2026-12-07 ~ 2027-01-10)에서는 할 일, 일정, 알림, 화상 회의, 문서 공동 편집 서비스 5개를 더하고, 장애 격리 · 보안 · 자동 확장을 수치로 검증합니다([심화 프로젝트 기획서](docs/advanced/plan.md)).
 
 ## 팀
 
@@ -97,16 +97,17 @@ docker compose up -d
 | 구분 | 문서 | 내용 |
 |---|---|---|
 | 기획 | [기획서](docs/plan.md) | 목표 · 범위 · 성공 기준 · 일정 |
-| | [심화 프로젝트 기획서](docs/advanced/plan.md) | 처음 세운 전체 범위 (심화 프로젝트용 보관본) |
+| | [심화 프로젝트 기획서](docs/advanced/plan.md) | 심화 목표 · 범위 · 일정 · 역할 |
 | | [요구사항](docs/requirements.md) | 기능(US-01 형식 ID) · 비기능 |
-| | [심화 프로젝트 요구사항](docs/advanced/requirements.md) | 처음 세운 전체 범위 (심화 프로젝트용 보관본) |
+| | [심화 프로젝트 요구사항](docs/advanced/requirements.md) | 기능(US) · 운영 심화(RS · OB · DS · NS · SC) |
 | 설계 | [아키텍처](docs/architecture.md) | 컨텍스트 · 서비스 구성 · 핵심 시퀀스 · 배포 구성 |
 | | [기술 스택](docs/tech-stack.md) | 무엇을 왜 어디에 |
-| | [심화 프로젝트 기술 스택](docs/advanced/tech-stack.md) | 처음 세운 전체 범위 (심화 프로젝트용 보관본) |
+| | [심화 프로젝트 기술 스택](docs/advanced/tech-stack.md) | 서비스 8개 구성과 새로 도입하는 도구 |
 | | [API 명세](docs/api/) | 서비스별 주소 · 요청 · 응답 |
-| | [심화 프로젝트 API 명세](docs/advanced/api/) | 처음 세운 전체 범위 (심화 프로젝트용 보관본) |
+| | [심화 프로젝트 API 명세](docs/advanced/api/) | 신규 서비스 5개 · 서비스 간 호출 |
 | | [ERD](docs/erd/) | 서비스별 DB |
-| | [심화 프로젝트 ERD](docs/advanced/erd/) | 처음 세운 전체 범위 (심화 프로젝트용 보관본) |
+| | [심화 프로젝트 ERD](docs/advanced/erd/) | 신규 서비스 5개 DB · 기존 변경분 |
+| | [서비스 간 호출 안정성 기준](docs/advanced/resilience.md) | 제한 시간 · 다시 시도 · 차단기 배치 기준 |
 | | [관측 설계](docs/observability.md) | 지표 · 로그 · 알림 |
 | 협업 | [역할](docs/roles.md) | 서비스 담당 · 공통 영역 담당 |
 | | [공통 규칙](docs/conventions.md) | Git 전략 · 코드 규칙 · 비밀값 |

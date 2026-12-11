@@ -1,0 +1,9 @@
+replicaCount: 1
+istioSidecarInjection: true
+serviceAccount:
+  create: true
+extraEnv:
+  - name: OIDC_ALLOWED_CLIENTS
+    value: hellocloud-web,k6-loadtest
+image:
+  tag: aeb6986

@@ -52,9 +52,9 @@
 
 | 주소 | 호출하는 곳 | 사용자 확인 | 응답 | 요구사항 |
 |---|---|---|---|---|
-| `POST /internal/notifications/alertmanager` | AlertManager | 토큰 없음, Istio 허용 목록 | 200 또는 503 | US-19 |
+| `POST /internal/notifications/alertmanager` | Alertmanager | Bearer 토큰, Istio 허용 목록 | 200, 403 또는 503 | US-19 |
 
-요청 본문은 AlertManager의 웹훅 형식을 따릅니다. 장애 채널은 환경 변수 `ALERT_ORG_ID`, `ALERT_CHANNEL_ID`로 정합니다.
+요청 본문은 AlertManager의 웹훅 형식을 따릅니다. 알림마다 `fingerprint`를 chat에 함께 넘겨, 재시도나 재전송이 와도 채널에 한 번만 남게 합니다. 장애 채널은 환경 변수 `ALERT_ORG_ID`, `ALERT_CHANNEL_ID`로 정합니다.
 
 이 서비스가 호출하는 곳은 아래와 같습니다.
 
@@ -72,7 +72,8 @@
 - 서버가 2대여도 같은 알림이 두 번 가지 않는지
 - 수신자가 선택한 경로로만 전달되는지(US-17)
 - 장애 알림이 5초 안에 채팅 채널에 도착하는지(US-19)
-- 예약과 발송 사이에 조직을 나간 사용자의 처리 방법
+- 예약과 발송 사이에 조직을 나간 수신자는 발송할 때 소속 확인에서 빠지고 `FAILED`로 기록되는지
+- user가 멈췄을 때 발송이 사라지지 않고 다음 주기에 다시 시도되는지(RS-03)
 
 ## 5. 이번에 만들지 않는 것
 

@@ -252,18 +252,28 @@ node-exporter(노드 지표), kube-state-metrics(쿠버네티스 상태 지표)�
 - 배치: 컨트롤 플레인 노드에 `NoSchedule` taint가 있어 본체는 워커에만 뜹니다.
   node-exporter만 노드마다 하나씩 뜹니다. 2026-11-18 cp는 실제 사용 3.0/3.8Gi라 여유가 없습니다
 - 메모리: 구성 요소마다 상한을 둡니다(`values/monitoring/values.yaml`). 합계 상한 약 2.6Gi
-- 저장: Prometheus만 `local-path` 5Gi, 보관 3일 · 4GB. 크기를 나중에 못 늘려서 보관 기간과 용량을 함께 묶습니다
+- 저장: Prometheus만 `local-path` 5Gi, 보관 7일 · 4GB(12/9 3일에서 늘림, #298). 크기를 나중에 못 늘려서 보관 기간과 용량을 함께 묶습니다
 - 수집: `app.kubernetes.io/name: spring-service` 이름표가 붙은 Service의 `http` 포트 `/metrics`를 모읍니다(user, file).
   공용 차트는 고치지 않습니다
 - DB VM: 클러스터 밖이라 `values/monitoring/values-dev.yaml`에 exporter 주소 4개를 직접 적습니다(`db-vm-node`, `db-vm-mysql`,
   `db-vm-mongodb`, `db-vm-redis`, 꼬리표 `vm=t4-db`). exporter 설치는 `cluster/README.md`의 "DB VM (dev exporter)"
+- 부하 발생기 VM: 같은 방식으로 `loadgen-node`(10.10.24.40:9100, 꼬리표 `vm=t3-loadgen`, #309). 설치는 `cluster/README.md`의 "부하 발생기 VM"
 - 끈 것: kubeadm은 controller-manager · scheduler · etcd · kube-proxy 지표를 127.0.0.1에만 열어서
   수집이 항상 실패하므로 끕니다
 - Alertmanager: 켜 두지만 받는 곳(Discord)은 아직 없습니다
 - 대시보드: Grafana는 저장 공간이 없어 화면에서 만든 대시보드가 재시작하면 사라집니다. 그래서 JSON 파일을
-  `manifests/monitoring/dev/`에 두고, 차트의 사이드카(옆에서 같이 도는 도우미)가 `grafana_dashboard: "1"`
-  이름표가 붙은 ConfigMap을 찾아 등록하게 합니다. 화면에서 고쳐도 저장되지 않으니 JSON을 고쳐 PR로 올립니다.
-  미리 보려면 Dashboards → New → Import에 JSON을 올립니다. 지금은 "HelloCloud 부하 테스트"(#146) 하나입니다
+  Git에 두고, 차트의 사이드카(옆에서 같이 도는 도우미)가 `grafana_dashboard: "1"` 이름표가 붙은 ConfigMap을 찾아
+  등록하게 합니다. 화면에서 고쳐도 저장되지 않으니 JSON을 고쳐 PR로 올립니다.
+  미리 보려면 Dashboards → New → Import에 JSON을 올립니다. 머지 뒤에는 `monitoring-dev` · `monitoring-prod`를
+  동기화해야 반영됩니다(자동 동기화 아님).
+
+  | 대시보드 | 파일 | 환경 |
+  |---|---|---|
+  | IdeaConnection 서비스 (요청 수 · 에러율 · p95 · WebSocket · CPU · 메모리 · 재시작) | `manifests/monitoring/dashboards/idcn-service.json` | dev · prod (위쪽 "환경" 상자로 고름, #283) |
+  | IdeaConnection DB VM (MySQL · MongoDB · Redis 연결 · 접속 수, VM CPU · 메모리 · 디스크) | `manifests/monitoring/dashboards/idcn-db-vm.json` | dev · prod (#283) |
+  | HelloCloud 부하 테스트 (서비스 · 분산 · DB VM · 부하 발생기 VM · 소속 확인 차단기) | `manifests/monitoring/dev/hellocloud-loadtest.json` | dev (#146, 부하 발생기 VM #309, 차단기 #322) |
+
+  `manifests/monitoring/dashboards/`는 dev · prod kustomization이 `../dashboards`로 같이 씁니다.
 
 ### 처음 설치 순서
 
@@ -306,6 +316,13 @@ node-exporter(노드 지표), kube-state-metrics(쿠버네티스 상태 지표)�
 wsl ssh -L 3000:localhost:3000 t4-dev-cp "kubectl -n monitoring port-forward svc/monitoring-grafana 3000:80"
 ```
 
+cp의 3000번을 다른 사람이 쓰고 있어 `address already in use`가 나오면 cp 쪽 번호만 바꿉니다.
+브라우저 주소는 그대로 `http://127.0.0.1:3000`입니다.
+
+```powershell
+wsl ssh -L 3000:localhost:3001 t4-dev-cp "kubectl -n monitoring port-forward svc/monitoring-grafana 3001:80"
+```
+
 브라우저에서 `http://127.0.0.1:3000`, 아이디 `admin`. 비밀번호는 cp에서
 `kubectl get secret grafana-admin -n monitoring -o jsonpath='{.data.admin-password}' | base64 -d; echo`로
 본인만 확인합니다(화면 공유 중에는 실행하지 않습니다).
@@ -329,13 +346,27 @@ kubectl apply -f https://raw.githubusercontent.com/ktcloud-cloudnative-2026/team
 
 확인: `kubectl top nodes`, `kubectl top pods -n ideaconnection-dev`
 
+## SC-01 기준 성능 측정 (dev)
+
+심화 프로젝트의 기준 성능 측정은 별도 부하 발생기 VM
+(t3-loadgen)에서 k6를 사용해 수행합니다.
+
+- Smoke 테스트 및 단계별 부하 측정
+- 동일 조건 3회 반복 측정 및 cooldown
+- 응답 시간, 처리량(RPS), 오류율 자동 분석
+- Git 커밋 및 서비스 배포 이미지 기록
+- Prometheus 및 Grafana 리소스 지표 교차 검증
+
+자세한 실행 방법과 측정 조건, 결과 저장 방식은
+[SC-01 기준 성능 측정 가이드](loadtest/baseline/README.md)를 참고합니다.
+
 ## 모니터링 (prod)
 
 `argocd/platform/monitoring-prod.yaml`이 dev와 같은 차트 · 공통 values로 **prod 클러스터**의 `monitoring` namespace에 설치합니다(#224).
 prod 클러스터의 Argo CD에만 등록하고, 자동 동기화는 켜지 않습니다.
 
 - 공통 values의 수집 설정이 `ideaconnection-prod`의 user · file · chat도 그대로 모읍니다
-- `values/monitoring/values-prod.yaml`: Prometheus `local-path` 5Gi, 보관 3일 · 4GB. prod DB VM(.20) exporter 4개
+- `values/monitoring/values-prod.yaml`: Prometheus `local-path` 5Gi, 보관 7일 · 4GB. prod DB VM(.20) exporter 4개
   (`vm=t4-prod-db`)를 모읍니다. 설치는 `cluster/README.md`의 "DB VM (prod exporter)"(11/25 설치, db-vm 4개 up)
 - `manifests/monitoring/prod`: dev와 같은 5xx 에러율 경보(5분간 5% 초과)를 `ideaconnection-prod`에 걸고, **prod 전용 Discord 채널**로 보냅니다.
   dev 채널(`#alertmanager-관리`)과 섞이지 않게 나눴습니다. 웹후크 Secret(`ideaconnection-discord-webhook`)을 prod cp에 **먼저** 만들고 동기화합니다.
@@ -348,6 +379,7 @@ prod 클러스터의 Argo CD에만 등록하고, 자동 동기화는 켜지 않�
 - 설치 순서는 dev의 "처음 설치 순서"와 같고, prod cp(`t4-prod-cp`)에서 `monitoring-prod`로 바꿔 실행합니다.
   **Grafana 관리자 Secret(`grafana-admin`)을 먼저 만들고 동기화합니다.** 순서가 바뀌면 Grafana 파드가 뜨지 않습니다.
   Grafana는 dev처럼 port-forward로만 봅니다
+- 대시보드: dev와 같은 「IdeaConnection 서비스」 · 「IdeaConnection DB VM」(#283). 12/8 동기화로 반영
 
 ### metrics-server · 로그 (prod, #253)
 
@@ -921,3 +953,17 @@ dev user의 내부 조직 멤버십 조회는 Istio 정책으로 보호합니다
 호출할 수 있습니다. 기존 사용자 토큰 검사도 적용됩니다. Gateway와 관측에서 쓰는 공개 경로는
 기존대로 연결할 수 있도록 워크로드 전체 STRICT 대신 내부 경로에서 mTLS 신원을 요구합니다.
 정책을 롤백할 때는 `istioInternalMembershipPolicy`를 켠 커밋을 먼저 되돌립니다.
+
+## Kyverno dev 검증 및 제거
+
+1. `kyverno-dev`를 먼저 동기화하고 컨트롤러와 정책 CRD의 준비 상태를 확인합니다.
+2. `kyverno-ds03-dev`를 동기화합니다. 생성된 ValidatingWebhookConfiguration에서
+   DS-03 Deployment 검사의 네임스페이스 범위가 `kyverno-ds03-test`로 제한되는지
+   확인합니다. 테스트 네임스페이스 안에서는 정상 1건 통과와 위반 3건 거부를,
+   밖에서는 같은 위반 매니페스트가 DS-03으로 거부되지 않는지 서버 측 dry-run으로 확인합니다.
+3. 제거할 때는 `kyverno-ds03-dev` 앱과 검증 정책부터 정리합니다. 그다음
+   `kyverno-dev`의 컨트롤러 Deployment를 0개로 줄이고 종료를 확인합니다.
+4. Kyverno가 만든 ValidatingWebhookConfiguration과 MutatingWebhookConfiguration의
+   `clientConfig.service`를 확인하고, 이번 Kyverno의 서비스로 연결되는 항목만 정리합니다.
+   해당 서비스로 연결되는 웹훅이 남아 있지 않은 것을 확인한 뒤 `kyverno-dev` 앱을 제거합니다.
+   Argo CD 앱 삭제만으로 Helm의 `pre-delete` 훅이 실행된다고 가정하지 않습니다.

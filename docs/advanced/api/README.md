@@ -1,21 +1,21 @@
-# API 명세 (심화 프로젝트용 보관본)
+# 심화 프로젝트 API 명세
 
-[← 심화 프로젝트 기술 스택](../tech-stack.md) · [README](../../../README.md)
+[← 심화 프로젝트 기술 스택](../tech-stack.md) · [README](../../../README.md) · 다음: [ERD](../erd/)
 
-> 처음 세운 전체 범위의 API 명세입니다. 기본 프로젝트는 2026-11-10에 범위를 유저 서비스, 메신저, 파일 공유로 줄였습니다. 이 폴더는 심화 프로젝트에서 다시 쓰기 위해 고치지 않고 남겨 둡니다. 지금 쓰는 문서는 [기본 프로젝트 API 명세](../../api/)입니다.
+> 심화 프로젝트의 API 명세입니다. 기존 서비스(user · chat · file)는 [기본 프로젝트 API 명세](../../api/)가 원본이고, 여기에는 심화에서 바뀌는 부분만 적습니다. 신규 서비스 5개는 이 폴더가 원본입니다.
 
-서비스마다 파일 하나에 주소, 권한, 요청, 응답, 에러, 요구사항 ID를 표로 정리합니다. 원본은 노션의 서비스별 ERD · API 페이지입니다. 바꿀 때는 PR로 바꾸고, 그 API를 쓰는 서비스 담당자에게 알립니다.
+서비스마다 파일 하나에 주소, 권한, 요청, 응답, 에러, 요구사항 ID를 표로 정리합니다. 바꿀 때는 PR로 바꾸고, 그 API를 쓰는 서비스 담당자에게 알립니다.
 
-| 서비스 | 첫 경로 | 파일 |
-|---|---|---|
-| user | `/api/users`, `/api/orgs`, `/api/invitations` | [user.md](user.md) |
-| chat | `/api/chat` | [chat.md](chat.md) |
-| file | `/api/files` | [file.md](file.md) |
-| calendar | `/api/calendars`, `/api/rooms` | [calendar.md](calendar.md) |
-| notification | `/api/notifications` | [notification.md](notification.md) |
-| board | `/api/boards` | [board.md](board.md) |
-| meeting | `/api/meetings` | [meeting.md](meeting.md) |
-| document | `/api/documents` | [document.md](document.md) |
+| 서비스 | 첫 경로 | 상태 | 파일 |
+|---|---|---|---|
+| user | `/api/users`, `/api/orgs`, `/api/invitations` | 운영 중, 변경분만 | [user.md](user.md) |
+| chat | `/api/chat` | 운영 중, 변경분만 | [chat.md](chat.md) |
+| file | `/api/files` | 운영 중, 변경 없음 | [file.md](file.md) |
+| board | `/api/boards` | 신규 | [board.md](board.md) |
+| calendar | `/api/calendars`, `/api/rooms` | 신규 | [calendar.md](calendar.md) |
+| notification | `/api/notifications` | 신규 | [notification.md](notification.md) |
+| meeting | `/api/meetings` | 신규 | [meeting.md](meeting.md) |
+| document | `/api/documents` | 신규 | [document.md](document.md) |
 
 ## 공통 규칙
 
@@ -46,21 +46,22 @@ API에서는 모든 ID를 문자열로 주고받습니다. 저장 방식은 서�
 | 필드 이름 | `camelCase` | `startAt` |
 | 고정 값 | 대문자 | `OWNER`, `MEMBER` |
 | 날짜와 시각 | ISO 8601. 시간대를 반드시 포함합니다 | `2026-11-06T09:00:00+09:00` |
-| 요청 추적 | `X-Request-Id`를 받거나 새로 만들어 로그와 다음 호출에 이어서 넘깁니다 | |
+| 요청 추적 | `X-Request-Id`와 `traceparent`(OpenTelemetry 추적)를 받거나 새로 만들어 로그와 다음 호출에 이어서 넘깁니다(OB-04, SC-04) | |
 | 요구사항 ID | `US-01` 형식 | |
 
 ### 로그인과 소속 확인
 
 1. 브라우저는 Keycloak에서 받은 로그인 토큰(JWT)을 `Authorization: Bearer 토큰`으로 보냅니다.
 2. 입구와 각 서비스가 토큰을 확인합니다.
-3. 조직 데이터 API는 user 서비스에 소속을 확인합니다. 결과는 3초만 기억합니다.
+3. 조직 데이터 API는 user 서비스에 소속을 확인합니다. 결과는 최대 5초만 기억합니다(RS-04). 5초를 넘기면 권한 회수 기준(US-04)을 지킬 수 없기 때문입니다.
 
 | 상황 | 응답 | 이유 |
 |---|---|---|
 | 토큰이 없거나 잘못됨, 만료됨 | 401 | 다시 로그인해야 합니다 |
 | 로그인했지만 조직 멤버가 아님 | 403 | US-05 |
 | 멤버지만 권한이 부족함(예: OWNER 전용) | 403 | |
-| user 서비스가 멈춰 소속을 확인할 수 없음 | 503 | 접근은 막되, 미소속과 구분합니다 |
+| 요청 한도를 넘음 | 429 + `Retry-After` | RS-05 |
+| user 서비스가 멈춰 소속을 확인할 수 없고 기억한 결과도 없음 | 503 | 접근은 막되, 미소속과 구분합니다 |
 
 WebSocket은 연결할 때 헤더를 자유롭게 넣을 수 없으므로, 연결 후 인증 메시지나 도구의 인증 기능으로 토큰을 보냅니다. 토큰은 로그에 남을 수 있어 주소에 넣지 않습니다.
 
@@ -85,8 +86,9 @@ Problem Details(`application/problem+json`) 형식을 쓰고, 화면에서 오�
 | 403 | 권한 없음 |
 | 404 | 대상이 없음 |
 | 409 | 현재 상태와 충돌함(예: 회의실 중복 예약, 이미 쓴 초대 링크) |
+| 429 | 요청 한도를 넘음 |
 | 500 | 서버 오류 |
-| 503 | 필요한 서비스를 쓸 수 없음 |
+| 503 | 필요한 서비스를 쓸 수 없음(차단기가 열린 경우 포함) |
 
 내부 주소, 파일 경로, 오류 추적 내용은 응답에 넣지 않습니다.
 
@@ -119,29 +121,42 @@ Problem Details(`application/problem+json`) 형식을 쓰고, 화면에서 오�
 | 웹 알림 | 3초마다 조회 | 5초 안에 전달하면 되고, 만들기 쉽습니다(US-17, US-18) |
 | calendar | 화면을 보는 동안 2초마다 조회 | 3초 안에 반영하면 되고, 만들기 쉽습니다(US-15) |
 
-**포기하는 점:** 주기적 조회는 변경이 없어도 요청을 보냅니다. 부하가 문제 되면 WebSocket으로 바꿉니다.
+**포기하는 점:** 주기적 조회는 변경이 없어도 요청을 보냅니다. SC-02 부하 측정에서 조회 부하가 문제 되면 WebSocket으로 바꿉니다.
 
 ## 서비스끼리 쓰는 내부 API
 
-다른 서비스의 정보가 필요하면 그 서비스에 HTTP + JSON으로 요청합니다. 브라우저는 이 주소를 호출할 수 없습니다.
+다른 서비스의 정보가 필요하면 그 서비스에 HTTP + JSON으로 요청합니다. 브라우저는 이 주소를 호출할 수 없습니다. 아래 표가 메시 허용 정책과 NetworkPolicy의 허용 목록(NS-03, NS-04)이며, 표 밖의 호출은 모두 막습니다.
 
-| # | 호출 | 언제 쓰나요? | 관련 요구사항 |
-|---|---|---|---|
-| 1 | 조직 서비스 → user | 이 사용자가 조직 멤버인지 확인할 때 | US-04, US-05 |
-| 2 | chat → board | 메시지를 칸반 카드로 만들 때 | US-09 |
-| 3 | notification → user | 알림 메일을 보낼 주소를 찾을 때 | US-17, US-18 |
-| 4 | notification → chat | 장애 알림을 채팅 채널에 보낼 때 | US-19 |
+| # | 호출 | 주소 | 언제 | 사용자 확인 | 관련 요구사항 |
+|---|---|---|---|---|---|
+| 1 | 조직 서비스 전부 → user | `GET /internal/users/orgs/{orgId}/members/{userId}` | 소속 확인 | 토큰 전달 | US-04, US-05 |
+| 2 | chat → board | `POST /internal/boards/{boardId}/cards` | 메시지를 칸반 카드로 | 토큰 전달 | US-09 |
+| 3 | notification → user | `GET /internal/users/orgs/{orgId}/members/{userId}`, `POST /internal/users/emails` | 수신자 확인, 이메일 주소 찾기 | 토큰 전달 / 서비스 신원 | US-17, US-18 |
+| 4 | notification → chat | `POST /internal/chat/channels/{channelId}/system-messages` | 장애 알림을 채널로 | 서비스 신원 | US-19 |
+| 5 | Alertmanager → notification | `POST /internal/notifications/alertmanager` | 장애 알림 수신 | 서비스 신원 | US-19 |
+| 6 | LiveKit → meeting | `POST /internal/meetings/livekit-webhook` | 회의 종료 · 음성 저장 완료 | LiveKit 서명 | US-24 |
 
-회의 음성 변환 작업은 HTTP 호출이 아니라 Redis 메시지 큐로 전달합니다([meeting](meeting.md#4-음성-변환-순서)).
+회의 음성 변환과 Google Calendar 반영은 HTTP 호출이 아니라 Redis Streams 대기열로 전달합니다([meeting](meeting.md#4-음성-변환-순서), [calendar](calendar.md#3-내부-처리-google-반영)).
+
+### 공통 규칙
 
 | 항목 | 규칙 | 이유 |
 |---|---|---|
 | 주소 | `/internal/서비스/...`. 입구는 `/internal` 요청을 외부에서 받지 않습니다 | 내부 호출을 외부에서 막습니다 |
-| 허용 | Istio로 위 표의 호출만 허용합니다 | |
-| 사용자 확인 | 소속 확인과 메시지를 카드로: 브라우저에서 받은 `Authorization` 헤더를 그대로 넘기고, 받는 서비스도 토큰을 확인합니다. 이메일 조회와 장애 알림: 로그인 사용자가 없으므로 토큰 없이 Istio 허용 목록으로 호출 서비스만 확인합니다 | |
+| 사용자 확인 | 사용자가 있는 호출은 브라우저에서 받은 `Authorization` 헤더를 그대로 넘기고 받는 서비스도 토큰을 확인합니다. 사용자가 없는 호출(이메일 조회, 장애 알림)은 메시 허용 정책으로 호출 서비스만 확인합니다 | |
 | 토큰 만료 | 호출 중에 만료되면 401을 돌려주고, 브라우저가 토큰을 새로 받아 다시 요청합니다 | |
-| 요청 번호 | `X-Request-Id`를 이어서 넘깁니다 | 장애가 난 위치를 로그로 찾습니다 |
-| 소속 확인 제한 시간 | 1초, 다시 시도 안 함. 실패하면 503 | 일반 API 응답 목표가 0.5초이므로 오래 기다리지 않습니다 |
-| 나머지 호출 제한 시간 | 2초, 1번 다시 시도 | 잠깐 끊긴 경우를 살립니다. 그래서 같은 요청이 두 번 와도 결과가 같게 만듭니다 |
+| 요청 번호 | `X-Request-Id`와 `traceparent`를 이어서 넘깁니다 | 장애가 난 위치를 로그와 추적으로 찾습니다 |
 
-제한 시간은 시작값입니다. 실제로 재 보고 고칩니다.
+### 제한 시간 · 재시도 · 차단기 (RS-01 ~ 03)
+
+| # | 제한 시간 | 재시도 | 차단기 | 실패하면 |
+|---|---|---|---|---|
+| 1 | 1초 | 1번(조회) | 사용 | 기억한 결과가 있으면 그 결과, 없으면 503 |
+| 2 | 2초 | 1번(메시지당 카드 1개라 두 번 와도 같음) | 사용 | 503, 채팅은 영향 없음 |
+| 3 | 2초 | 1번(조회) | 사용 | 발송을 미루고 다음 주기에 다시 시도 |
+| 4 | 2초 | 2번(Alertmanager `fingerprint`로 중복 제거) | 사용 | Alertmanager에 503 → Alertmanager가 다시 보냄 |
+| 5, 6 | 보내는 쪽 설정 | 보내는 쪽이 다시 보냄 | | |
+
+- 쓰기 호출은 두 번 와도 결과가 같을 때만 다시 시도합니다(RS-02).
+- 일반 API 응답 목표가 p95 0.5초라서 소속 확인은 1초 넘게 기다리지 않습니다.
+- 값은 시작값입니다. SC-01 기준 측정과 RS-06 장애 주입 결과로 고치고(#289), 고치면 이 표를 함께 바꿉니다.

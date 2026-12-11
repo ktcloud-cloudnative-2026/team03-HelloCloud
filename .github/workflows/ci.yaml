@@ -21,7 +21,7 @@ env:
   REGISTRY: ghcr.io/ktcloud-cloudnative-2026
   # Spring 서비스는 공통 코드(libs, gradle) 때문에 services/ 전체를 빌드 재료로 쓰고,
   # 나머지(web, chat-service 등)는 자기 폴더만 쓴다
-  SPRING_SERVICES: user-service file-service
+  SPRING_SERVICES: user-service file-service board-service calendar-service notification-service
   # 도구 버전 고정 (latest 금지)
   YAMLLINT_VERSION: 1.37.1
   HELM_VERSION: v4.3.1
@@ -69,7 +69,7 @@ jobs:
           # Dockerfile이 있는 서비스 폴더와 web만 남긴다
           services=""
           for d in $dirs; do
-            case "$d" in *-service|web) [ -f "services/$d/Dockerfile" ] && services="$services $d" ;; esac
+            case "$d" in *-service|web|meeting-worker) [ -f "services/$d/Dockerfile" ] && services="$services $d" ;; esac
           done
           services=$(echo $services)
           deploy=false
@@ -79,15 +79,21 @@ jobs:
           echo "services=$services" >> "$GITHUB_OUTPUT"
           echo "deploy=$deploy" >> "$GITHUB_OUTPUT"
 
+      - name: Helm 설치
+        if: steps.changes.outputs.deploy == 'true' || (github.event_name == 'pull_request' && steps.changes.outputs.services != '')
+        run: |
+          curl -fsSL "https://get.helm.sh/helm-${HELM_VERSION}-linux-amd64.tar.gz" | sudo tar xz -C /usr/local/bin --strip-components=1 linux-amd64/helm
+
       - name: deploy 검사 도구 설치
         if: steps.changes.outputs.deploy == 'true'
         run: |
           pip install --quiet "yamllint==${YAMLLINT_VERSION}"
-          curl -fsSL "https://get.helm.sh/helm-${HELM_VERSION}-linux-amd64.tar.gz" | sudo tar xz -C /usr/local/bin --strip-components=1 linux-amd64/helm
           curl -fsSL "https://github.com/yannh/kubeconform/releases/download/${KUBECONFORM_VERSION}/kubeconform-linux-amd64.tar.gz" | sudo tar xz -C /usr/local/bin kubeconform
 
       - name: deploy 검사
         if: steps.changes.outputs.deploy == 'true'
+        env:
+          HELM_RENDER_OUTPUT_DIR: ${{ runner.temp }}/trivy-config/helm
         run: bash deploy/scripts/validate.sh
       - name: Kyverno 정책 검사
         if: steps.changes.outputs.deploy == 'true'
@@ -137,11 +143,25 @@ jobs:
           done
 
       - name: 스캔 도구 설치
-        if: github.event_name == 'pull_request' && steps.changes.outputs.services != ''
+        if: github.event_name == 'pull_request' && (steps.changes.outputs.services != '' || steps.changes.outputs.deploy == 'true')
         run: |
           curl -fsSL -o /tmp/trivy.tar.gz "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz"
           echo "${TRIVY_SHA256}  /tmp/trivy.tar.gz" | sha256sum -c -
           sudo tar xzf /tmp/trivy.tar.gz -C /usr/local/bin trivy
+
+      - name: 설정 검사 결과 기록
+        if: github.event_name == 'pull_request' && (steps.changes.outputs.services != '' || steps.changes.outputs.deploy == 'true')
+        env:
+          HELM_RENDER_OUTPUT_DIR: ${{ runner.temp }}/trivy-config/helm
+        run: |
+          config_dir="$RUNNER_TEMP/trivy-config"
+          if [[ ! -d "$HELM_RENDER_OUTPUT_DIR" ]]; then
+            bash deploy/scripts/validate-helm.sh
+          fi
+          for dockerfile in services/*/Dockerfile; do
+            install -D -m 644 "$dockerfile" "$config_dir/$dockerfile"
+          done
+          trivy config --exit-code 1 --severity HIGH,CRITICAL "$config_dir"
 
       - name: 스캔
         if: github.event_name == 'pull_request' && steps.changes.outputs.services != ''
@@ -150,7 +170,7 @@ jobs:
           TAG: ${{ github.event.pull_request.head.sha }}
         run: |
           for svc in $SERVICES; do
-            trivy image --exit-code 1 --severity CRITICAL --ignore-unfixed "$REGISTRY/idcn-$svc:${TAG::7}"
+            trivy image --exit-code 1 --severity HIGH,CRITICAL --ignore-unfixed "$REGISTRY/idcn-$svc:${TAG::7}"
           done
 
   # main에 머지된 뒤에만: 빌드 → 스캔 → 올리기 → 매니페스트 갱신
@@ -185,7 +205,7 @@ jobs:
           echo "${TRIVY_SHA256}  /tmp/trivy.tar.gz" | sha256sum -c -
           sudo tar xzf /tmp/trivy.tar.gz -C /usr/local/bin trivy
           for svc in $SERVICES; do
-            trivy image --exit-code 1 --severity CRITICAL --ignore-unfixed "$REGISTRY/idcn-$svc:$TAG"
+            trivy image --exit-code 1 --severity HIGH,CRITICAL --ignore-unfixed "$REGISTRY/idcn-$svc:$TAG"
           done
 
       - name: 올리기

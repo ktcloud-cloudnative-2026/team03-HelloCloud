@@ -1,4 +1,5 @@
 replicaCount: 1
+worker: false
 
 # 켜면 CPU 사용률(requests 대비)에 따라 파드 수를 minReplicas~maxReplicas 사이에서 바꾼다.
 # 켤 때는 resources.requests.cpu가 있어야 한다
@@ -23,6 +24,7 @@ containerPort: 8080
 securityContext:
   runAsNonRoot: true
   allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
 
 service:
   port: 80
