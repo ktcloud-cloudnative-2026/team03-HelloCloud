@@ -1,11 +1,12 @@
 import os
 import unittest
-from unittest.mock import patch
+from unittest.mock import AsyncMock, MagicMock, patch
 from uuid import UUID
 
+from fastapi import HTTPException
 from livekit import api
 
-from application import app, grants, recording_key, room_egress, room_name
+from application import app, grants, join, queue_pending_transcripts, recording_key, room_egress, room_name
 
 
 class AccessGrantTest(unittest.TestCase):
@@ -33,3 +34,58 @@ class AccessGrantTest(unittest.TestCase):
         self.assertEqual(output.file_type, api.EncodedFileType.OGG)
         self.assertEqual(output.filepath, recording_key(name))
         self.assertTrue(output.disable_manifest)
+
+    def test_missing_recording_configuration_is_explicit(self):
+        with patch.dict(os.environ, {}, clear=True), patch.object(app.state, "redis", None, create=True):
+            with self.assertRaises(HTTPException) as error:
+                room_egress("idcn-test")
+        self.assertEqual(error.exception.status_code, 503)
+
+
+class RecoveryTest(unittest.IsolatedAsyncioTestCase):
+    async def test_room_is_reconciled_after_database_rollback(self):
+        meeting_id = UUID("b4a0433d-a63a-45f9-bd86-dae7cd7d8f17")
+        for recorded, exists in ((False, True), (True, False)):
+            with self.subTest(recorded=recorded, exists=exists):
+                connection = AsyncMock()
+                meeting = {"org_id": 1, "ended_at": None, "room_created": recorded}
+                room = AsyncMock()
+                room.list_rooms.return_value.rooms = [object()] if exists else []
+                room.list_participants.return_value.participants = []
+                livekit = AsyncMock()
+                livekit.room = room
+                database = MagicMock()
+                database.return_value.__aenter__ = AsyncMock(return_value=connection)
+                database.return_value.__aexit__ = AsyncMock(return_value=None)
+                api_client = MagicMock()
+                api_client.return_value.__aenter__ = AsyncMock(return_value=livekit)
+                api_client.return_value.__aexit__ = AsyncMock(return_value=None)
+                with (patch("application.database", database),
+                      patch("application.find", AsyncMock(return_value=meeting)),
+                      patch("application.require_member", AsyncMock()),
+                      patch("application.livekit_config", return_value=["url", "public", "key", "secret"]),
+                      patch("application.room_egress", return_value=api.RoomEgress()),
+                      patch("application.api.LiveKitAPI", api_client),
+                      patch("application.api.AccessToken") as token):
+                    token.return_value.with_identity.return_value.with_ttl.return_value.with_grants.return_value.to_jwt.return_value = "jwt"
+                    result = await join(meeting_id, ("user", "jwt"))
+                self.assertEqual(result["token"], "jwt")
+                self.assertEqual(room.create_room.await_count, 0 if exists else 1)
+                self.assertEqual(any("room_created = true" in call.args[0] for call in connection.execute.await_args_list), not recorded)
+
+    async def test_failed_redis_enqueue_remains_recoverable(self):
+        meeting_id = UUID("b4a0433d-a63a-45f9-bd86-dae7cd7d8f17")
+        connection = AsyncMock()
+        connection.execute.return_value.fetchall.return_value = [{"id": meeting_id}]
+        database = MagicMock()
+        database.return_value.__aenter__ = AsyncMock(return_value=connection)
+        database.return_value.__aexit__ = AsyncMock(return_value=None)
+        redis = AsyncMock()
+        redis.xadd.side_effect = [RuntimeError("redis down"), "1-0"]
+        with patch("application.database", database), patch.object(app.state, "redis", redis, create=True):
+            with self.assertRaises(RuntimeError):
+                await queue_pending_transcripts()
+            self.assertFalse(any("transcript_queued_at = now()" in call.args[0] for call in connection.execute.await_args_list))
+            await queue_pending_transcripts()
+        self.assertEqual(redis.xadd.await_count, 2)
+        self.assertTrue(any("transcript_queued_at = now()" in call.args[0] for call in connection.execute.await_args_list))
