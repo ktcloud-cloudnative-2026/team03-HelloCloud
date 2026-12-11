@@ -3,4 +3,4 @@ istioSidecarInjection: true
 serviceAccount:
   create: true
 image:
-  tag: 3900aee
+  tag: 738af54
