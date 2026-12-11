@@ -367,6 +367,7 @@ k6(가상 사용자를 만들어 요청을 계속 보내는 도구)로 user · f
   로그인 화면을 거치므로 켜지 않습니다(dev는 꺼져 있음).
 - 테스트 계정: 테스트 조직에 속하고, 그 조직에 파일이 몇 개 있어야 합니다. 조직 번호는 `run.env`의 `ORG_ID`에
   적습니다. 계정이 그 조직에 없으면 k6가 시작하자마자 멈춥니다.
+- dev의 문서·회의 API도 `k6-loadtest` 토큰을 허용해 배포 후 실제 요청을 검증합니다. prod는 웹 클라이언트만 허용합니다.
 - `loadtest` namespace와 테스트 계정 Secret `k6-loadtest-credentials`(키 `username`, `password`)는 Keycloak 담당이
   손으로 만듭니다(시크릿 생성 예외). 비밀번호는 채팅 · 문서에 쓰지 않고 Secret에만 둡니다.
 - 로그인은 가상 사용자마다 처음 한 번만 합니다. 매번 하면 user · file이 아니라 Keycloak을 재게 됩니다.
