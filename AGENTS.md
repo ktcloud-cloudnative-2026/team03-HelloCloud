@@ -5,6 +5,7 @@
 ## 구조
 
 *   `deploy/`: k8s 클러스터 구성, Helm 차트와 values, Argo CD 앱, 검사 스크립트(`deploy/scripts/`)
+*   `deploy/policies/`: CI에서 검사하는 Kyverno 배포 정책
 *   `services/`: 백엔드 서비스, 웹 프론트, 테스트, Dockerfile, 로컬 개발 환경
 *   `docs/`: 기획, 설계, 협업, 운영 문서(목록은 `README.md`)
 *   `.github/workflows/ci.yaml`: CI 파이프라인(GitHub Actions)
