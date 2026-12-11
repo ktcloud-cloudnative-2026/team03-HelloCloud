@@ -842,6 +842,253 @@
           "legendFormat": "수신"
         }
       ]
+    },
+    {
+      "id": 20,
+      "type": "row",
+      "title": "서비스 → user 소속 확인 (차단기 · 다시 시도, #322)",
+      "gridPos": {
+        "x": 0,
+        "y": 52,
+        "w": 24,
+        "h": 1
+      },
+      "collapsed": false,
+      "panels": []
+    },
+    {
+      "id": 21,
+      "type": "timeseries",
+      "title": "차단기 상태 (파드별)",
+      "description": "0 닫힘(정상) · 0.5 시험 중(half_open, 열린 뒤 10초가 지나 3건으로 user를 다시 확인) · 1 열림(user를 부르지 않고 바로 503). 차단기는 파드마다 따로 판단한다(file · board · calendar · notification · chat)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 53,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "min": 0,
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "thresholdsStyle": {
+              "mode": "line"
+            }
+          },
+          "max": 1,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 0.5
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "max by (job, pod)(resilience4j_circuitbreaker_state{name=\"user-membership\", state=\"open\"}) + 0.5 * max by (job, pod)(resilience4j_circuitbreaker_state{name=\"user-membership\", state=\"half_open\"})",
+          "legendFormat": "{{job}} {{pod}}"
+        }
+      ]
+    },
+    {
+      "id": 22,
+      "type": "timeseries",
+      "title": "소속 확인 호출 결과 (초당)",
+      "description": "successful · failed(user가 답하지 못함) · ignored(401 · 403 등 user가 정상으로 답함). '차단됨'은 차단기가 열려 user를 부르지 않은 건수",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 53,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "min": 0,
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 10
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum by (job, kind)(rate(resilience4j_circuitbreaker_calls_seconds_count{name=\"user-membership\"}[1m]))",
+          "legendFormat": "{{job}} {{kind}}"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum by (job)(rate(resilience4j_circuitbreaker_not_permitted_calls_total{name=\"user-membership\"}[1m]))",
+          "legendFormat": "{{job}} 차단됨"
+        }
+      ]
+    },
+    {
+      "id": 23,
+      "type": "timeseries",
+      "title": "다시 시도 결과 (초당)",
+      "description": "연결 거부 · 503일 때만 0.1초 뒤 1회 다시 보낸다. with_retry가 늘면 user 연결이 불안정하다는 뜻",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 61,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "min": 0,
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 10
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum by (job, kind)(rate(resilience4j_retry_calls_total{name=\"user-membership\"}[1m]))",
+          "legendFormat": "{{job}} {{kind}}"
+        }
+      ]
+    },
+    {
+      "id": 24,
+      "type": "timeseries",
+      "title": "소속 확인 평균 시간",
+      "description": "서비스가 user에 소속을 물을 때 걸린 평균 시간(호출 한 건 기준). 제한 시간 1초(빨간 선)에서 끊긴다",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 61,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0,
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "thresholdsStyle": {
+              "mode": "line"
+            }
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum by (job)(rate(resilience4j_circuitbreaker_calls_seconds_sum{name=\"user-membership\"}[1m])) / sum by (job)(rate(resilience4j_circuitbreaker_calls_seconds_count{name=\"user-membership\"}[1m]))",
+          "legendFormat": "{{job}}"
+        }
+      ]
     }
   ]
 }
