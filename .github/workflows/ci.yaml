@@ -95,7 +95,30 @@ jobs:
         env:
           HELM_RENDER_OUTPUT_DIR: ${{ runner.temp }}/trivy-config/helm
         run: bash deploy/scripts/validate.sh
+      - name: Kyverno 정책 검사
+        if: steps.changes.outputs.deploy == 'true'
+        shell: bash
+        run: |
+          kyverno_version=v1.20.0
+          kyverno_dir=$(mktemp -d "$RUNNER_TEMP/kyverno.XXXXXX")
+          archive="kyverno-cli_${kyverno_version}_linux_x86_64.tar.gz"
+          curl -fsSL --retry 3 --proto '=https' --proto-redir '=https' \
+            "https://github.com/kyverno/kyverno/releases/download/${kyverno_version}/${archive}" \
+            -o "$kyverno_dir/$archive"
+          printf '%s  %s\n' \
+            '06b8f3ca7b5626473be8fb4d343ad54ab84e317142766f72420e7d44b80942e2' \
+            "$kyverno_dir/$archive" | sha256sum --check
+          tar -xzf "$kyverno_dir/$archive" -C "$kyverno_dir" kyverno
 
+          helm template file-service deploy/charts/spring-service \
+            --namespace ideaconnection-dev \
+            -f deploy/values/file-service/values.yaml \
+            -f deploy/values/file-service/values-dev.yaml \
+            --show-only templates/deployment.yaml \
+            > "$kyverno_dir/file-service-dev.yaml"
+
+          "$kyverno_dir/kyverno" apply deploy/policies/kyverno/file-service-non-root.yaml \
+            --resource "$kyverno_dir/file-service-dev.yaml"
       - name: 테스트
         if: steps.changes.outputs.services != ''
         env:
