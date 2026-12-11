@@ -83,10 +83,11 @@ test('조직 이름 변경 실패를 표시하고 재시도에 성공하면 대�
 
 test('협업 메뉴를 열고 칸반 원본 메시지로 돌아가 카드를 생성한다', async () => {
   await openWorkspace()
-  for (const page of ['캘린더', '알림', '공동 문서', '회의']) {
+  for (const page of ['캘린더', '알림', '공동 문서']) {
     menu(page)
     await screen.findByRole('heading', { name: page, exact: true })
   }
+  expect(screen.queryByRole('button', { name: '회의' })).toBeNull()
   menu('업무 관리')
   fireEvent.click(await screen.findByRole('button', { name: '원본 메시지 보기' }))
   await screen.findByText('원본 메시지')

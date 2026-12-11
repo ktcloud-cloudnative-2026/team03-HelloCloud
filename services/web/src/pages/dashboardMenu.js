@@ -8,7 +8,6 @@ export const menuItems = [
   { id: 'calendar', icon: 'calendar', label: '캘린더' },
   { id: 'notifications', icon: 'mail', label: '알림' },
   { id: 'documents', icon: 'folder', label: '공동 문서' },
-  { id: 'meetings', icon: 'users', label: '회의' },
 ]
 
 // 모르는 메뉴면 첫 화면 이름을 보여 준다
