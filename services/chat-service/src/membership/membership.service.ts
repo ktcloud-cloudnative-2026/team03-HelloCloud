@@ -43,6 +43,7 @@ export class MembershipService {
   });
 
   // 지표 이름은 Java(Resilience4j)와 맞춘다. 대시보드 쿼리를 서비스마다 바꾸지 않으려고
+  private readonly stateGauge: Gauge<'name' | 'state'>;
   private readonly calls: Histogram<'name' | 'kind'>;
   private readonly notPermitted: Counter<'name' | 'kind'>;
   private readonly retries: Counter<'name' | 'kind'>;
@@ -50,7 +51,7 @@ export class MembershipService {
   constructor(metrics: MetricsService) {
     const registers = [metrics.registry];
     const breaker = this.breaker;
-    new Gauge({
+    this.stateGauge = new Gauge({
       name: 'resilience4j_circuitbreaker_state',
       help: '소속 확인 차단기 상태 (1이면 지금 그 상태)',
       labelNames: ['name', 'state'] as const,

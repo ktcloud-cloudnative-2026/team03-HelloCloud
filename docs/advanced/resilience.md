@@ -79,9 +79,9 @@ user-service만 2초 늦추는 장애 주입(Istio, dev)으로 적용 전후를 
 | 차단기가 열린 동안 | user를 부르지 않고 바로 503 |
 | 지연을 지운 뒤 | 10초 안팎에 다시 정상 응답 |
 | 대조군 `GET /api/users/me` | 변화 없음 |
+| 카드 만들기를 두 번 보냈을 때 | 카드 1개 (RS-02, US-09) |
 
 chat은 `/metrics`에 차단기 상태(`resilience4j_circuitbreaker_state`)와 다시 시도 횟수(`resilience4j_retry_calls_total`)를 Java 서비스와 같은 이름으로 내보냅니다. `name="user-membership"`으로 찾습니다.
-| 카드 만들기를 두 번 보냈을 때 | 카드 1개 (RS-02, US-09) |
 
 ## 7. 정할 것
 
