@@ -6,4 +6,4 @@ extraEnv:
   - name: OIDC_ALLOWED_CLIENTS
     value: hellocloud-web,k6-loadtest
 image:
-  tag: dc1b5a8
+  tag: 800fddd
