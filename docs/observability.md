@@ -740,3 +740,4 @@ avg_over_time(redis_up{job="db-vm-redis"}[1d])
 - **경보 연결:** 지연 · DB 연결 · 에러 버짓 경보는 S2 경보 정책에서 만듭니다(#298). 응답 시간은 "500ms를 넘은 요청 비율"을
   가용성과 같은 소진 속도 · 1시간 50건 조건으로 겁니다. Spring에는 0.5초 구간이 없어
   `management.metrics.distribution.slo.http.server.requests: 500ms`를 먼저 더합니다. 그 전까지는 대시보드로 봅니다.
+  prod는 요청이 1시간 10건 안팎이라 50건 조건으로는 당분간 울리지 않습니다. 그래서 prod는 대시보드와 5xx 건수 경보로 봅니다.
