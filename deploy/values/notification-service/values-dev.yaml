@@ -6,4 +6,4 @@ istioInternalCallers:
   - calendar-service
   - monitoring/monitoring-kube-prometheus-alertmanager
 image:
-  tag: dc1b5a8
+  tag: 3900aee
