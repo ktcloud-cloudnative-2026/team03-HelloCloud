@@ -383,6 +383,13 @@ Discord 웹후크 URL은 Git에 저장하지 않는다.
 새 클러스터에서는 웹후크 Secret을 별도로 생성해야 한다.
 설정 변경 후 Argo CD 동기화 및 실제 Alertmanager 라우팅을 확인한다.
 
+### Alertmanager → 앱 채팅 (dev, US-19)
+
+- 설정 파일: `deploy/manifests/monitoring/dev/ideaconnection-chat.yaml`
+- 같은 경보를 Discord와 함께 notification-service로 보내고, notification이 장애 채널에 남긴다
+- notification-service 자신의 경보는 보내지 않고 Discord로만 받는다. notification이 고장 나면 전달 실패가 다시 경보가 되어 되풀이되기 때문이다(#339)
+- 첫 전달은 1초 안에 보낸다(US-19 "5초 안에 도착"). 같은 묶음을 다시 보내는 간격은 1분으로 둬서, 고리가 생겨도 3초마다 쏟아지지 않게 한다
+
 ### 검증 결과 (2026-11-23)
 
 - 테스트 환경: `ideaconnection-dev`
