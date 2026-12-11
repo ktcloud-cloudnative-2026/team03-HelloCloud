@@ -5,4 +5,4 @@ serviceAccount:
 istioInternalCallers:
   - chat-service
 image:
-  tag: dc1b5a8
+  tag: 3900aee
