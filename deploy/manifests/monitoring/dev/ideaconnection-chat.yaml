@@ -16,9 +16,14 @@ spec:
       - name: alertname
         matchType: "="
         value: IdeaConnectionHighErrorRate
+      # notification이 고장 나면 그 경보를 다시 notification에 보내 실패가 경보가 되는 고리가 생긴다(#339).
+      # notification 자신의 경보는 Discord 경로로만 받는다
+      - name: job
+        matchType: "!~"
+        value: "notification-service"
     groupBy: [alertname, namespace, job]
-    groupWait: 1s
-    groupInterval: 3s
+    groupWait: 10s
+    groupInterval: 1m
     repeatInterval: 4h
   receivers:
     - name: ideaconnection-chat
