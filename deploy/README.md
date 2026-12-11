@@ -271,7 +271,7 @@ node-exporter(노드 지표), kube-state-metrics(쿠버네티스 상태 지표)�
   |---|---|---|
   | IdeaConnection 서비스 (요청 수 · 에러율 · p95 · WebSocket · CPU · 메모리 · 재시작) | `manifests/monitoring/dashboards/idcn-service.json` | dev · prod (위쪽 "환경" 상자로 고름, #283) |
   | IdeaConnection DB VM (MySQL · MongoDB · Redis 연결 · 접속 수, VM CPU · 메모리 · 디스크) | `manifests/monitoring/dashboards/idcn-db-vm.json` | dev · prod (#283) |
-  | HelloCloud 부하 테스트 (서비스 · 분산 · DB VM · 부하 발생기 VM) | `manifests/monitoring/dev/hellocloud-loadtest.json` | dev (#146, 부하 발생기 VM #309) |
+  | HelloCloud 부하 테스트 (서비스 · 분산 · DB VM · 부하 발생기 VM · 소속 확인 차단기) | `manifests/monitoring/dev/hellocloud-loadtest.json` | dev (#146, 부하 발생기 VM #309, 차단기 #322) |
 
   `manifests/monitoring/dashboards/`는 dev · prod kustomization이 `../dashboards`로 같이 씁니다.
 
