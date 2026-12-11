@@ -47,8 +47,8 @@ Client는 전달받은 이름을 유지하고 관리자 API로 재확인하지 �
 `argocd/platform/gateway-dev.yaml`은 위의 리소스와 `manifests/gateway/dev/`의 다른 Route만 관리합니다.
 `web-dev`, `user-service-dev`의 Deployment와 Service는 그대로 둡니다.
 `FailOnSharedResource=true`로 다른 앱의 관리 대상과 겹치면 동기화를 중단합니다.
-`prune: false`로 자동 삭제를 막습니다. 공용 `eg-test`는 `envoy-test/test-gateway`도
-사용하므로 별도로 `Prune=false,Delete=false`를 지정했습니다.
+`prune: false`로 자동 삭제를 막습니다. dev Gateway가 사용하는 `eg-test` GatewayClass는
+실수로 삭제되지 않도록 별도로 `Prune=false,Delete=false`를 지정했습니다.
 GatewayClass는 클러스터 공용 리소스라 namespace가 없습니다.
 
 `gateway-dev`는 자동 동기화와 selfHeal이 켜져 있습니다. 팀원은
