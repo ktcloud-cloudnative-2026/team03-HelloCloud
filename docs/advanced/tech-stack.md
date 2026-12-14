@@ -39,7 +39,7 @@
 
 | 영역 | 기술 |
 |---|---|
-| 서버 환경 | Kubernetes(kubeadm) dev · prod, DB는 클러스터 밖 전용 VM(PostgreSQL 18도 기존 DB VM에 함께, #292) |
+| 서버 환경 | Kubernetes(kubeadm) dev · prod, DB는 클러스터 밖 전용 VM(PostgreSQL 18도 기존 DB VM에 함께, #292). DB 오퍼레이터로 서비스마다 따로 띄우지 않음(12/11 [회의 결정](plan.md#1211-정기-팀회의-결정)) |
 | CI/CD | GitHub Actions → GHCR → Argo CD, 공통 Helm 차트 |
 | 관측 | Prometheus, Grafana, Loki, Alloy, Alertmanager → Discord |
 | 테스트 | k6(부하), newman(통합). 부하 발생기는 서비스 노드와 분리한 클러스터 밖 VM(SC-01, #303 · #309) |
@@ -57,7 +57,7 @@
 | 코드 품질 | SonarQube Cloud Free, 기준은 Sonar way | 코드 품질 검사 · 기준 미달 시 차단 | 서버 · DB가 없어 클러스터 자원을 쓰지 않음(dev cp 여유 부족). 공개 저장소라 코드 줄 수 제한 없음. Free는 사용자 정의 기준을 못 만들어 기본 기준(Sonar way)을 씀(12/08 결정, #292). 서비스마다 프로젝트를 따로 두고, 검증이 끝난 서비스부터 main 필수 검사(`SonarQube <서비스명>`)에 추가. 순서: file(12/08 적용) → user(12/09 분석 추가 #307, 필수 검사는 첫 분석 확인 뒤) → chat · web(lcov 커버리지)은 S2, 신규 서비스 5개는 만들 때부터 같은 설정을 넣어 S3까지 | 주연후 |
 | 배포 규칙 | Kyverno | 규칙을 어긴 배포를 클러스터가 거부 | 규칙을 YAML로 써서 배우기 쉬움 | 주연후 |
 | 배포 | Argo Rollouts | 카나리 배포, 지표를 보고 자동 롤백 | Argo CD와 같은 계열, 지표 판정 기능 제공 | 주연후 |
-| 네트워크 | NetworkPolicy | 파드 사이 · 외부 통신을 허용 목록으로 제한 | 메시와 별개로 한 단계 아래에서 막음. dev · prod CNI가 Calico라 교체 없이 지원, dev 시험 정책으로 차단 확인(12/08, #292) | 박건률 |
+| 네트워크 | NetworkPolicy | 파드 사이 · 외부 통신을 허용 목록으로 제한. 허용 목록은 [서비스 관계도](api/README.md#서비스-관계도-networkpolicy-기준) | 메시와 별개로 한 단계 아래에서 막음. 망 분리(VLAN)는 우리 규모에 과해 하지 않고 이것으로 대신함(12/11 회의). dev · prod CNI가 Calico라 교체 없이 지원, dev 시험 정책으로 차단 확인(12/08, #292) | 박건률 |
 | 서비스 메시 | Istio Ambient 실측 중 (사이드카는 기준선) | 서비스 사이 암호화 · 허용 정책 | 사이드카 비용(p95 94 → 256ms)이 커서 가벼운 방식과 비교. Linkerd(오픈소스 stable 배포 중단)와 Cilium(CNI 교체 필요)은 서류 검토로 제외하고 Ambient만 dev에서 실측(#288). 재시도 · 차단기는 코드, 카나리 트래픽은 Envoy Gateway에서 나누는 안 | 박건률 |
 | 확장 | HPA, KEDA(후보) | CPU · 요청 수 기준 확장, 작업 대기열 길이 기준 확장 | 음성 변환 처리기는 CPU보다 대기열이 기준 | 정호윤 |
 
