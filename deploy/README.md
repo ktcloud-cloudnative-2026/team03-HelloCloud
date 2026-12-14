@@ -202,7 +202,7 @@ bash deploy/scripts/validate-helm.sh
 HPA(요청이 몰리면 파드를 자동으로 늘리기)는 공통 차트에 있고 기본은 꺼져 있습니다. 지금은 dev user-service만
 `values-dev.yaml`에서 켭니다(파드 1~3개, CPU가 requests의 70%를 넘으면 늘림). 최대 3개는 워커 메모리 여유
 (requests 합 2Gi, w1 여유 약 5Gi)를 보고 정했습니다. dev user · file은 부하 테스트에서 파드당 약 1코어를 써서 CPU requests를
-1000m로 올리고(file은 HPA 없이 자리 예약만), user는 `topologySpreadConstraints`로 노드에 나눠 띄웁니다(#204). requests가 실사용보다 작으면 스케줄러가
+1000m로 올리고(file은 HPA 없이 자리 예약만), user는 `topologySpreadConstraints`로 노드에 되도록 나눠 띄웁니다(#204). 자리가 없으면 한 노드에 함께 띄워 재배포 · HPA가 막히지 않게 합니다(12/14). requests가 실사용보다 작으면 스케줄러가
 새 파드를 한 노드에 몰아 그 노드 CPU가 바닥납니다. 나눠 띄우기는 user끼리만 세므로, dev user는 `affinity`로 file이 있는 노드를 되도록 피합니다(#146). 공통 차트의 `topologySpreadConstraints`와 `affinity`는 기본으로 비어 있습니다. HPA를 켜면 Deployment의 `replicas`는 쓰지 않습니다. 파드 수는
 HPA가 정하고, 적어 두면 Argo CD가 매번 원래 수로 되돌리기 때문입니다. 확인: `kubectl get hpa -n ideaconnection-dev`
 

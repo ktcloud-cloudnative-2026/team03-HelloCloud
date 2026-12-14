@@ -11,8 +11,9 @@ resources:
 topologySpreadConstraints:
   - maxSkew: 1
     topologyKey: kubernetes.io/hostname
-    # Istio 전후 비교(#146)를 2차-2와 같은 배치로 맞추려고 강제한다. 자리가 없으면 Pending
-    whenUnsatisfiable: DoNotSchedule
+    # 가능하면 나눠 띄우고, 자리가 없으면 그냥 띄운다. 강제(DoNotSchedule)하면 재배포 때
+    # 새 파드가 Pending으로 막혔다(12/14, #352). #146 측정 때는 같은 배치를 위해 강제했다
+    whenUnsatisfiable: ScheduleAnyway
     # 파드를 못 두는 cp(taint)는 세지 않는다. 세면 cp가 0개로 잡혀 워커 2대에 3개를 못 둔다
     nodeTaintsPolicy: Honor
 # 나눠 띄우기는 user끼리만 센다. 2+1로 나뉠 때 user 2개가 file 노드에 겹치면 그 노드 CPU가 찬다(Istio 후 측정, #146)
