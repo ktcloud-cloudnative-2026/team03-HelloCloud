@@ -135,8 +135,46 @@ Problem Details(`application/problem+json`) 형식을 쓰고, 화면에서 오�
 | 4 | notification → chat | `POST /internal/chat/channels/{channelId}/system-messages` | 장애 알림을 채널로 | 서비스 신원 | US-19 |
 | 5 | Alertmanager → notification | `POST /internal/notifications/alertmanager` | 장애 알림 수신 | 서비스 신원 | US-19 |
 | 6 | LiveKit → meeting | `POST /internal/meetings/livekit-webhook` | 회의 종료 · 음성 저장 완료 | LiveKit 서명 | US-24 |
+| 7 | calendar → notification | `POST /internal/notifications/reservation-reminders` | 회의실 예약 전 알림 | 서비스 신원 | US-15, US-17 |
 
 회의 음성 변환과 Google Calendar 반영은 HTTP 호출이 아니라 Redis Streams 대기열로 전달합니다([meeting](meeting.md#4-음성-변환-순서), [calendar](calendar.md#3-내부-처리-google-반영)).
+
+### 서비스 관계도 (NetworkPolicy 기준)
+
+누가 누구와 통신하는지 모은 표입니다. 12/14에 코드와 배포 설정에서 확인했습니다. **이 표에 없는 통신은 막습니다**(NS-04). 새 연결이 생기면 이 표와 정책을 같은 PR에서 고칩니다.
+
+```mermaid
+flowchart LR
+  file & board & calendar & document & meeting -->|소속 확인| user
+  chat -->|소속 확인| user
+  notification -->|소속 · 수신자 확인| user
+  chat -->|카드 만들기| board
+  calendar -->|예약 알림| notification
+  notification -->|장애 알림| chat
+```
+
+| 서비스 | 이 서비스를 부르는 서비스 | 쓰는 DB (DB VM) | 그 밖에 나가는 곳 |
+|---|---|---|---|
+| web | 없음 | 없음 | 없음 |
+| user | file, chat, board, calendar, notification, document, meeting | MySQL, Redis | 없음 |
+| chat | notification | MongoDB, Redis | user, board |
+| file | 없음 | MySQL | user, SeaweedFS |
+| board | chat | MySQL | user |
+| calendar | 없음 | PostgreSQL | user, notification, Google Calendar |
+| notification | calendar, Alertmanager | MySQL | user, chat, Gmail |
+| document | 없음 | MongoDB, Redis | user |
+| meeting | LiveKit | PostgreSQL, Redis | user, LiveKit |
+| 음성 변환 처리기 | 없음 | PostgreSQL, Redis | SeaweedFS |
+
+calendar의 Google 반영은 설계가 Redis Streams지만 지금 코드는 PostgreSQL의 작업 표로 처리해 Redis를 쓰지 않습니다. 표는 코드 기준이며, 설계와 코드 중 어느 쪽에 맞출지는 담당자가 정합니다.
+
+모든 서비스에 공통으로 열어 둘 것
+
+- **들어오는 쪽:** 입구(Envoy Gateway)에서 오는 사용자 요청(음성 변환 처리기 제외), 지표를 내보내는 서비스는 Prometheus의 수집. 모니터링 통신은 [모니터링 통신 목록](../../observability.md#모니터링-통신-목록-networkpolicy-ns-04)을 따릅니다.
+- **나가는 쪽:** 이름 찾기(CoreDNS). 로그인 토큰을 확인하는 서비스(web과 음성 변환 처리기 제외)는 Keycloak도 필요합니다.
+- dev는 메시의 통신(istiod, Ambient면 15008 포트)도 열어야 합니다(#288).
+
+NetworkPolicy는 주소와 포트로만 판단하고 도메인 이름은 모릅니다. 그래서 Google · Gmail은 "내부 대역이 아닌 주소의 443 포트"로 엽니다. **포기하는 점:** calendar와 notification은 Google이 아닌 외부 주소의 443 포트에도 나갈 수 있습니다.
 
 ### 공통 규칙
 
@@ -156,6 +194,7 @@ Problem Details(`application/problem+json`) 형식을 쓰고, 화면에서 오�
 | 3 | 2초 | 1번(조회) | 사용 | 발송을 미루고 다음 주기에 다시 시도 |
 | 4 | 2초 | 2번(Alertmanager `fingerprint`로 중복 제거) | 사용 | Alertmanager에 503 → Alertmanager가 다시 보냄 |
 | 5, 6 | 보내는 쪽 설정 | 보내는 쪽이 다시 보냄 | | |
+| 7 | 1초 | 안 함(다음 주기에 다시) | 안 씀 | 예약은 영향 없음, 알림만 늦어짐 |
 
 - 쓰기 호출은 두 번 와도 결과가 같을 때만 다시 시도합니다(RS-02).
 - 일반 API 응답 목표가 p95 0.5초라서 소속 확인은 1초 넘게 기다리지 않습니다.
