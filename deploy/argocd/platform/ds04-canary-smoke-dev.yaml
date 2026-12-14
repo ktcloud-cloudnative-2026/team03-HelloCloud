@@ -1,0 +1,35 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: ds04-canary-smoke-dev
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/ktcloud-cloudnative-2026/team03-HelloCloud.git
+    targetRevision: main
+    path: deploy/manifests/rollouts/ds04-dev
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: ideaconnection-dev
+  ignoreDifferences:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: ds04-canary-smoke
+      namespace: ideaconnection-dev
+      jqPathExpressions:
+        - .spec.rules[].backendRefs[].weight
+    - kind: Service
+      name: ds04-stable
+      namespace: ideaconnection-dev
+      jsonPointers:
+        - /spec/selector/rollouts-pod-template-hash
+    - kind: Service
+      name: ds04-canary
+      namespace: ideaconnection-dev
+      jsonPointers:
+        - /spec/selector/rollouts-pod-template-hash
+  syncPolicy:
+    syncOptions:
+      - RespectIgnoreDifferences=true
+      - FailOnSharedResource=true
