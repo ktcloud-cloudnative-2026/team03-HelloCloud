@@ -16,13 +16,15 @@ spec:
         app: livekit
         sidecar.istio.io/inject: "false"
     spec:
+      enableServiceLinks: false
       automountServiceAccountToken: false
       nodeSelector:
         kubernetes.io/hostname: t4-dev-w1
       containers:
         - name: livekit
-          image: livekit/livekit-server:v1.9.0
+          image: livekit/livekit-server:v1.14.0
           securityContext:
+            readOnlyRootFilesystem: true
             allowPrivilegeEscalation: false
             capabilities:
               drop: ["ALL"]

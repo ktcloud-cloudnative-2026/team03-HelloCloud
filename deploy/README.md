@@ -141,6 +141,36 @@ Gateway의 `Accepted`·`Programmed`, 세 Route의 `Accepted`·`ResolvedRefs`가
 [Argo CD Helm 관리와 hook](https://argo-cd.readthedocs.io/en/stable/user-guide/helm/),
 [Git values 연결](https://argo-cd.readthedocs.io/en/stable/user-guide/multiple_sources/)
 
+## LiveKit 서버 최초 등록 (dev)
+
+1. dev 컨텍스트와 `ideaconnection-dev` 네임스페이스를 확인합니다.
+   `kubectl -n ideaconnection-dev get secret livekit-keys`로 기존 Secret을 확인하고,
+   **NotFound일 때만** 아래 명령을 Bash에서 실행합니다. 키는 화면이나 파일에 남기지 않습니다.
+
+   ```bash
+   (
+     set -euo pipefail
+     key=$(openssl rand -hex 12)
+     secret=$(openssl rand -hex 32)
+     printf '%s: %s' "$key" "$secret" |
+       kubectl -n ideaconnection-dev create secret generic livekit-keys --from-file=LIVEKIT_KEYS=/dev/stdin
+   )
+   ```
+
+2. 배포 파일이 main에 반영되면 dev에서 승인 후 Argo CD 앱을 최초 한 번 등록합니다.
+   `deploy/`에서 다음 명령을 실행합니다.
+
+   ```bash
+   kubectl apply -f argocd/platform/livekit-dev.yaml
+   kubectl -n argocd get application livekit-dev
+   kubectl -n ideaconnection-dev rollout status deployment/livekit --timeout=120s
+   ```
+
+3. 자동 동기화 후 앱이 Synced/Healthy이고 서버가 1/1 Ready인지 확인합니다.
+   Service가 주입하는 `LIVEKIT_PORT`와 서버 설정의 충돌을 막기 위해
+   `enableServiceLinks: false`를 유지합니다. 외부 통화, Redis 연결과 Egress 녹음,
+   meeting-service 웹훅 및 전사 검증은 #346에서 진행합니다.
+
 ## 공통 Spring 차트 로컬 검증
 
 현재 `charts/spring-service/`에는 Deployment와 내부 접속용 Service가 있으며,
