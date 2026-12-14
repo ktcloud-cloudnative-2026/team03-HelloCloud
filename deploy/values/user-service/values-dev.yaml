@@ -11,7 +11,8 @@ resources:
 topologySpreadConstraints:
   - maxSkew: 1
     topologyKey: kubernetes.io/hostname
-    # 가능하면 나눠 띄우고, 자리가 없으면 그냥 띄운다. 강제(DoNotSchedule)하면 재배포 때
+    # 가능하면 나눠 띄우고, 자리가 없으면 그냥 띄운다. 점수에만 반영돼서 file을 피하는 affinity와
+    # 부딪히면 자리가 있어도 한 노드에 몰릴 수 있다. 강제(DoNotSchedule)하면 재배포 때
     # 새 파드가 Pending으로 막혔다(12/14, #352). #146 측정 때는 같은 배치를 위해 강제했다
     whenUnsatisfiable: ScheduleAnyway
     # 파드를 못 두는 cp(taint)는 세지 않는다. 세면 cp가 0개로 잡혀 워커 2대에 3개를 못 둔다
