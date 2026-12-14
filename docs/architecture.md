@@ -209,14 +209,14 @@ prod와 dev는 같은 내부망(10.10.24.0/24)에 노드 3대(control plane 1, �
 | prod w2 | .23 | Gateway 프록시(요청 입구), web · user · file · chat 각 1, SeaweedFS(volume · s3), Prometheus · AlertManager, Alloy, Argo CD 서버, MetalLB 컨트롤러 |
 | prod DB VM | .20 | MySQL 8.4(user · file · Keycloak), MongoDB 8.0(chat), Redis 8.10. Docker |
 | dev cp | .11 | 쿠버네티스 관리. 앱 pod 없음 |
-| dev w1 | .12 | Gateway 프록시(요청 입구), web · user(HPA 1~3) · file · chat 각 1(user · file · chat에 Istio 사이드카), Loki · Alloy, Prometheus · AlertManager, SeaweedFS master |
+| dev w1 | .12 | Gateway 프록시(요청 입구), web · user(HPA 1~2) · file · chat 각 1(user · file · chat에 Istio 사이드카), Loki · Alloy, Prometheus · AlertManager, SeaweedFS master |
 | dev w2 | .13 | chat 1, Keycloak(+Postgres), istiod, Grafana, SeaweedFS(filer · volume · s3), Argo CD 서버 |
 | dev DB VM | .10 | MySQL 8.4, MongoDB 8.0, Redis 8.10. Docker |
 
 | 앱 pod | dev | prod | 비고 |
 |---|---|---|---|
 | web | 1 | 2 | nginx, 화면 파일 |
-| user-service | 1~3 (HPA) | 2 | dev는 부하 테스트로 CPU 요청을 실사용에 맞춤 |
+| user-service | 1~2 (HPA) | 2 | dev는 부하 테스트로 CPU 요청을 실사용에 맞춤 |
 | file-service | 1 | 2 | 요청마다 user에 소속 확인 |
 | chat-service | 2 | 2 | 두 파드가 Redis로 새 메시지를 주고받음 |
 | keycloak | 1 | 1 | dev는 자체 Postgres, prod는 DB VM의 MySQL |
