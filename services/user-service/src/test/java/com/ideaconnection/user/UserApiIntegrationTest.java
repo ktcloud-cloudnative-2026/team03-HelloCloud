@@ -79,7 +79,9 @@ class UserApiIntegrationTest extends AbstractIntegrationTest {
     mvc.perform(get(ME).header(HttpHeaders.AUTHORIZATION, bearer)).andExpect(status().isOk());
 
     mvc.perform(get("/metrics"))
-        .andExpect(content().string(containsString("http_server_requests_seconds_bucket")));
+        .andExpect(content().string(containsString("http_server_requests_seconds_bucket")))
+        // 응답 시간 SLO(500ms) 경계가 빠지면 느린 요청 비율을 정확히 셀 수 없다(#298)
+        .andExpect(content().string(containsString("le=\"0.5\"")));
   }
 
   @Test
