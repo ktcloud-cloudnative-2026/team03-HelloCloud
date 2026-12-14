@@ -1,0 +1,9 @@
+image:
+  tag: "74d954b"
+serviceAccount:
+  create: false
+
+canary:
+  enabled: true
+  serviceAccountName: file-service
+  hostname: ds04-file-service.hellocloud.test

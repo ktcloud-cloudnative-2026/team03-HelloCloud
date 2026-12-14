@@ -1,5 +1,10 @@
+{{- if .Values.canary.enabled }}
+apiVersion: argoproj.io/v1alpha1
+kind: Rollout
+{{- else }}
 apiVersion: apps/v1
 kind: Deployment
+{{- end }}
 metadata:
   name: {{ .Release.Name }}
   namespace: {{ .Release.Namespace }}
@@ -10,6 +15,23 @@ spec:
   {{- /* HPA를 켜면 파드 수는 HPA가 정한다. 여기 적으면 Argo CD가 매번 원래 수로 되돌린다 */}}
   {{- if not .Values.autoscaling.enabled }}
   replicas: {{ .Values.replicaCount }}
+  {{- end }}
+  {{- if .Values.canary.enabled }}
+  strategy:
+    canary:
+      stableService: {{ .Release.Name }}-stable
+      canaryService: {{ .Release.Name }}-canary
+      trafficRouting:
+        plugins:
+          argoproj-labs/gatewayAPI:
+            httpRoute: {{ .Release.Name }}
+      steps:
+        - setWeight: 10
+        - pause: {duration: 5m}
+        - setWeight: 50
+        - pause: {duration: 5m}
+        - setWeight: 100
+        - pause: {duration: 5m}
   {{- end }}
   selector:
     matchLabels:
@@ -24,7 +46,9 @@ spec:
         sidecar.istio.io/inject: "true"
         {{- end }}
     spec:
-      {{- if .Values.serviceAccount.create }}
+      {{- if .Values.canary.enabled }}
+      serviceAccountName: {{ required "canary.serviceAccountName is required" .Values.canary.serviceAccountName | quote }}
+      {{- else if .Values.serviceAccount.create }}
       serviceAccountName: {{ .Release.Name }}
       {{- end }}
       {{- with .Values.imagePullSecrets }}

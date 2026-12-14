@@ -967,3 +967,14 @@ dev user의 내부 조직 멤버십 조회는 Istio 정책으로 보호합니다
    `clientConfig.service`를 확인하고, 이번 Kyverno의 서비스로 연결되는 항목만 정리합니다.
    해당 서비스로 연결되는 웹훅이 남아 있지 않은 것을 확인한 뒤 `kyverno-dev` 앱을 제거합니다.
    Argo CD 앱 삭제만으로 Helm의 `pre-delete` 훅이 실행된다고 가정하지 않습니다.
+
+## dev 카나리 테스트 HTTPRoute 변경
+
+`ds04-canary-smoke`와 `file-service-canary-test`는 Argo Rollouts가 HTTPRoute
+가중치를 변경합니다. Argo CD의 `RespectIgnoreDifferences=true` 때문에
+Git에서 경로나 포트를 바꾼 뒤 동기화해도 기존 `spec.rules`가 유지될 수 있습니다.
+
+경로나 포트를 바꿀 때는 진행 중인 카나리 검증을 먼저 끝냅니다. 변경된 Git
+설정을 확인한 뒤 해당 테스트 HTTPRoute만 삭제하고 소유 Argo CD 앱을 수동
+동기화해 재생성합니다. 테스트 경로는 잠시 끊길 수 있습니다. 재생성 후
+`Accepted`, `ResolvedRefs`와 테스트 주소 응답을 확인합니다.
