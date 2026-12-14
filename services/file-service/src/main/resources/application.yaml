@@ -48,6 +48,9 @@ management:
       # p95 응답 시간을 계산하려면 응답 시간을 구간별로 세어 둬야 한다
       percentiles-histogram:
         "[http.server.requests]": true
+      # 응답 시간 SLO(500ms)를 넘은 요청 비율을 정확히 세려고 0.5초 경계를 더한다(#298)
+      slo:
+        "[http.server.requests]": 500ms
 file:
   user-service-url: ${USER_SERVICE_URL:http://user-service}
   s3:
