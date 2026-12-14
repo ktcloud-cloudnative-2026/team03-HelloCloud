@@ -110,15 +110,9 @@ jobs:
             "$kyverno_dir/$archive" | sha256sum --check
           tar -xzf "$kyverno_dir/$archive" -C "$kyverno_dir" kyverno
 
-          helm template file-service deploy/charts/spring-service \
-            --namespace ideaconnection-dev \
-            -f deploy/values/file-service/values.yaml \
-            -f deploy/values/file-service/values-dev.yaml \
-            --show-only templates/deployment.yaml \
-            > "$kyverno_dir/file-service-dev.yaml"
+          "$kyverno_dir/kyverno" apply deploy/policies/kyverno/workload-safety.yaml \
+            --resource "$RUNNER_TEMP/trivy-config/helm"
 
-          "$kyverno_dir/kyverno" apply deploy/policies/kyverno/file-service-non-root.yaml \
-            --resource "$kyverno_dir/file-service-dev.yaml"
       - name: 테스트
         if: steps.changes.outputs.services != ''
         env:
