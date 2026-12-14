@@ -1,0 +1,21 @@
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: deployment-root
+  namespace: ideaconnection-dev
+spec:
+  selector:
+    matchLabels:
+      app: kyverno-test
+  template:
+    metadata:
+      labels:
+        app: kyverno-test
+    spec:
+      containers:
+        - name: app
+          image: "nginx:1.28"
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 0

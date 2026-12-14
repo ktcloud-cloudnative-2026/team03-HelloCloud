@@ -230,8 +230,8 @@ bash deploy/scripts/validate-helm.sh
   스레드 등) 몫입니다. 너무 높이면 합계가 상한을 넘어 쿠버네티스가 파드를 강제 종료(OOMKilled)합니다
 
 HPA(요청이 몰리면 파드를 자동으로 늘리기)는 공통 차트에 있고 기본은 꺼져 있습니다. 지금은 dev user-service만
-`values-dev.yaml`에서 켭니다(파드 1~3개, CPU가 requests의 70%를 넘으면 늘림). 최대 3개는 워커 메모리 여유
-(requests 합 2Gi, w1 여유 약 5Gi)를 보고 정했습니다. dev user · file은 부하 테스트에서 파드당 약 1코어를 써서 CPU requests를
+`values-dev.yaml`에서 켭니다(파드 1~2개, CPU가 requests의 70%를 넘으면 늘림). 최대 2개는 SC-02 · SC-03 요구사항과
+워커 노드의 CPU requests 예약량을 고려해 정했습니다(12/11 확정, #289). dev user · file은 부하 테스트에서 파드당 약 1코어를 써서 CPU requests를
 1000m로 올리고(file은 HPA 없이 자리 예약만), user는 `topologySpreadConstraints`로 노드에 되도록 나눠 띄웁니다(#204). 자리가 없으면 한 노드에 함께 띄워 재배포 · HPA가 막히지 않게 합니다(12/14). 강제가 아니라서 자리가 있어도 한 노드에 몰릴 수 있으니, 부하 테스트 때는 `kubectl get pods -o wide`로 배치를 확인합니다. requests가 실사용보다 작으면 스케줄러가
 새 파드를 한 노드에 몰아 그 노드 CPU가 바닥납니다. 나눠 띄우기는 user끼리만 세므로, dev user는 `affinity`로 file이 있는 노드를 되도록 피합니다(#146). 공통 차트의 `topologySpreadConstraints`와 `affinity`는 기본으로 비어 있습니다. HPA를 켜면 Deployment의 `replicas`는 쓰지 않습니다. 파드 수는
 HPA가 정하고, 적어 두면 Argo CD가 매번 원래 수로 되돌리기 때문입니다. 확인: `kubectl get hpa -n ideaconnection-dev`
@@ -973,7 +973,7 @@ Istio 1.32.0의 base와 istiod 차트를 사용합니다. 외부 요청은 기�
 1. 두 워커의 CPU·메모리 사용량과 allocatable 대비 requests를 확인합니다. #204 부하에서 두 워커 CPU가 약 95%까지 올라갔으므로, 현재 유휴 사용량은 설치 전 참고값으로만 씁니다.
 2. Argo CD에 `deploy/argocd/platform/istio-base-dev.yaml`과 `istiod-dev.yaml`을 등록합니다. base의 diff를 검토하고 수동 동기화한 뒤 Istio CRD가 Established 상태인지 확인합니다. 이어서 istiod를 수동 동기화하고 `kubectl -n istio-system rollout status deployment/istiod --timeout=180s`로 준비 상태를 확인합니다.
 3. user의 `values-dev.yaml`에 `istioSidecarInjection: true`를 추가하는 변경을 머지합니다. 배포가 Ready이고 파드에 `istio-proxy` 컨테이너가 있으며 Gateway 경유 로그인과 user API가 정상인지 확인합니다. file도 별도로 같은 순서로 적용한 뒤 파일 목록과 file → user 내부 호출을 확인합니다.
-4. 스모크 테스트로 API, 상태 검사, 메트릭 수집을 확인하고, 워커 CPU 포화와 파드 Pending 여부를 보면서 부하를 올립니다. #204와 같은 `MODE=full`, `VUS=200`, `THINK_SECONDS=0.2`, user HPA 1~3(70%), user·file 앱 CPU requests 1000m 및 user topology spread를 사용합니다. 파드 단위 CPU HPA가 사이드카의 CPU 사용량과 requests도 반영하므로 복제본 변화와 프록시 CPU·메모리를 함께 기록합니다.
+4. 스모크 테스트로 API, 상태 검사, 메트릭 수집을 확인하고, 워커 CPU 포화와 파드 Pending 여부를 보면서 부하를 올립니다. #204와 같은 `MODE=full`, `VUS=200`, `THINK_SECONDS=0.2`, user HPA 1~3(70%, 당시 측정 조건. 현재는 1~2개로 제한하므로 #204 결과와 직접 비교할 수 없음), user·file 앱 CPU requests 1000m 및 user topology spread를 사용합니다. 파드 단위 CPU HPA가 사이드카의 CPU 사용량과 requests도 반영하므로 복제본 변화와 프록시 CPU·메모리를 함께 기록합니다.
 5. 설치 후 비교가 끝나면 #169에 완료를 공유합니다. 엄격한 mTLS와 내부 API 허용 정책은 외부 Gateway, k6, 모니터링의 통신 경로를 확인한 뒤 별도 변경으로 적용하고 검증합니다.
 
 서비스 롤백은 주입을 켠 변경을 Git에서 되돌린 뒤 Argo CD 동기화와 새 파드의 API 동작을 확인합니다. 제어 영역까지 철회해야 하면 주입된 파드가 모두 교체된 뒤 istiod 철회를 검토하고, Istio CRD는 별도로 영향 범위를 확인합니다.

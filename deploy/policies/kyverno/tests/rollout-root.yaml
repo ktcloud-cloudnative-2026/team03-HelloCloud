@@ -1,0 +1,23 @@
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Rollout
+metadata:
+  name: rollout-root
+  namespace: ideaconnection-dev
+spec:
+  strategy:
+    canary: {}
+  selector:
+    matchLabels:
+      app: kyverno-test
+  template:
+    metadata:
+      labels:
+        app: kyverno-test
+    spec:
+      containers:
+        - name: app
+          image: "nginx:1.28"
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 0

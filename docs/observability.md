@@ -355,6 +355,8 @@ k6 수신 결과까지 함께 확인해 서로 다른 파드 간 메시지 100�
 | 조건 | 받는 사람 | 대응 문서(런북) |
 |---|---|---|
 | HTTP 5xx 에러율 5% 초과가 5분 지속 | Discord #alertmanager-관리 | [HTTP 5xx 경보 대응](runbook.md#http-5xx-에러율-경보-대응) |
+| dev cp 남은 메모리 500Mi 미만이 3분 지속 (`IdeaConnectionControlPlaneMemoryLow`) | Discord #alertmanager-관리 | cp에서 VS Code 원격 접속 · 빌드 중단, API 서버 메모리 확인 |
+| 기본 경보: 파드 반복 재시작(`KubePodCrashLooping`) · 파드 수 미달(`KubeDeploymentReplicasMismatch`) · 파드 15분 넘게 준비 안 됨(`KubePodNotReady`) · 지표 수집 끊김(`TargetDown`) | Discord #alertmanager-관리 | 파드 이벤트 · 로그 확인 (dev. TargetDown만 meeting · document 제외) |
 
 ### HTTP 5xx 에러율 경보 (#132)
 
@@ -373,6 +375,12 @@ k6 수신 결과까지 함께 확인해 서로 다른 파드 간 메시지 100�
 - 설정 파일: `deploy/manifests/monitoring/dev/ideaconnection-discord.yaml`
 - Alertmanager 네임스페이스: `monitoring`
 - 알림 대상 네임스페이스: `monitoring`, `ideaconnection-dev`
+- 알림 대상 경보(dev): `IdeaConnectionHighErrorRate`, `IdeaConnectionControlPlaneMemoryLow`, `KubePodCrashLooping`,
+  `KubeDeploymentReplicasMismatch`, `KubePodNotReady`, `TargetDown`. meeting · document는 지표 주소가 없어 TargetDown이
+  계속 울려서, 지표가 생길 때까지 그 두 서비스의 TargetDown만 뺀다(#327)
+- 메시지에는 `summary`와 함께 대상 이름이 든 `description`을 보낸다
+- DB VM · 부하 발생기 VM(`db-vm-*`, `loadgen-node`)은 `namespace` 라벨이 없어 이 경로로 TargetDown이 오지 않는다. DB VM 경보는 #298에서 따로 정한다
+- cp 메모리 경보는 cp가 멈춰 지표가 사라져도 15분 동안 유지한다(`keep_firing_for`)
 - Discord 웹후크 이름: `IdeaConnection-Alertmanager`
 - 웹후크 Secret: `monitoring/ideaconnection-discord-webhook`
 - Secret 키: `webhook-url`
