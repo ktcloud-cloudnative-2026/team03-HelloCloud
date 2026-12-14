@@ -13,14 +13,21 @@ spec:
         matchType: "=~"
         value: "monitoring|ideaconnection-dev"
       # 서비스 에러율과 함께, 운영자가 바로 봐야 하는 기본 경보도 보낸다(#298 ⑥).
-      # 파드 반복 재시작 · 원하는 파드 수 미달(12/14 Pending 같은 경우) · 지표 수집 끊김 · cp 메모리 부족
+      # 파드 반복 재시작 · 파드 수 미달 · 파드가 15분 넘게 준비 안 됨(12/14 user Pending 같은 경우) · 지표 수집 끊김 · cp 메모리 부족
       - name: alertname
         matchType: "=~"
-        value: "IdeaConnectionHighErrorRate|IdeaConnectionControlPlaneMemoryLow|KubePodCrashLooping|KubeDeploymentReplicasMismatch|TargetDown"
-      # meeting · document는 아직 지표 주소(/metrics)가 없어 TargetDown이 계속 울린다(#327). 지표가 생기면 이 조건을 지운다
-      - name: job
-        matchType: "!~"
-        value: "meeting-service|document-service"
+        value: "IdeaConnectionHighErrorRate|IdeaConnectionControlPlaneMemoryLow|KubePodCrashLooping|KubeDeploymentReplicasMismatch|KubePodNotReady|TargetDown"
+    routes:
+      # meeting · document는 아직 지표 주소(/metrics)가 없어 TargetDown이 계속 울린다(#327).
+      # TargetDown만 버리고, 두 서비스의 다른 경보는 그대로 보낸다. 지표가 생기면 이 route를 지운다
+      - receiver: drop
+        matchers:
+          - name: alertname
+            matchType: "="
+            value: TargetDown
+          - name: job
+            matchType: "=~"
+            value: "meeting-service|document-service"
     groupBy:
       - alertname
     groupWait: 10s
@@ -36,4 +43,7 @@ spec:
           sendResolved: true
           username: IdeaConnection-Alertmanager
           title: '{{ .Status | toUpper }} - IdeaConnection'
-          message: '{{ range .Alerts }}{{ .Annotations.summary }}{{ "\n" }}{{ end }}'
+          # 기본 경보의 summary는 "Pod is crash looping." 같은 고정 문장이라, 대상 이름이 든 description도 보낸다
+          message: '{{ range .Alerts }}{{ .Annotations.summary }}{{ "\n" }}{{ .Annotations.description }}{{ "\n" }}{{ end }}'
+    # 받는 곳 없이 버리는 용도(위 TargetDown 제외)
+    - name: drop

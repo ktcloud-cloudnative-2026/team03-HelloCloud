@@ -42,6 +42,8 @@ spec:
               * on (instance) group_left (nodename) node_uname_info{nodename=~".*-cp"}
             < 500 * 1024 * 1024
           for: 3m
+          # cp가 정말 멈추면 node-exporter도 답이 없어 지표가 사라진다. 그때 "해결됨"이 오지 않게 15분 더 유지한다
+          keep_firing_for: 15m
           labels:
             severity: critical
           annotations:
