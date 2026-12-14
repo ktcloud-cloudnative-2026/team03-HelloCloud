@@ -355,6 +355,7 @@ k6 수신 결과까지 함께 확인해 서로 다른 파드 간 메시지 100�
 | 조건 | 받는 사람 | 대응 문서(런북) |
 |---|---|---|
 | HTTP 5xx 에러율 5% 초과가 5분 지속 | Discord #alertmanager-관리 | [HTTP 5xx 경보 대응](runbook.md#http-5xx-에러율-경보-대응) |
+| 내부 호출(`/internal`) 5xx가 10분 동안 5건 이상 (`IdeaConnectionInternalErrors`) | Discord #alertmanager-관리 | 해당 서비스 로그 · 호출한 쪽(예약 알림, 경보 웹훅 등) 확인 |
 | dev cp 남은 메모리 500Mi 미만이 3분 지속 (`IdeaConnectionControlPlaneMemoryLow`) | Discord #alertmanager-관리 | cp에서 VS Code 원격 접속 · 빌드 중단, API 서버 메모리 확인 |
 | 기본 경보: 파드 반복 재시작(`KubePodCrashLooping`) · 파드 수 미달(`KubeDeploymentReplicasMismatch`) · 파드 15분 넘게 준비 안 됨(`KubePodNotReady`) · 지표 수집 끊김(`TargetDown`) | Discord #alertmanager-관리 | 파드 이벤트 · 로그 확인 (dev. TargetDown만 meeting · document 제외) |
 
@@ -375,7 +376,7 @@ k6 수신 결과까지 함께 확인해 서로 다른 파드 간 메시지 100�
 - 설정 파일: `deploy/manifests/monitoring/dev/ideaconnection-discord.yaml`
 - Alertmanager 네임스페이스: `monitoring`
 - 알림 대상 네임스페이스: `monitoring`, `ideaconnection-dev`
-- 알림 대상 경보(dev): `IdeaConnectionHighErrorRate`, `IdeaConnectionControlPlaneMemoryLow`, `KubePodCrashLooping`,
+- 알림 대상 경보(dev): `IdeaConnectionHighErrorRate`, `IdeaConnectionInternalErrors`, `IdeaConnectionControlPlaneMemoryLow`, `KubePodCrashLooping`,
   `KubeDeploymentReplicasMismatch`, `KubePodNotReady`, `TargetDown`. meeting · document는 지표 주소가 없어 TargetDown이
   계속 울려서, 지표가 생길 때까지 그 두 서비스의 TargetDown만 뺀다(#327)
 - 메시지에는 `summary`와 함께 대상 이름이 든 `description`을 보낸다
@@ -825,6 +826,9 @@ Redis 중지 전 같은 서버의 복구 명령을 준비하고, 예상 밖 영�
 ### 계산식 (Prometheus)
 
 가용성과 지연은 [1장](#1-공통-지표-모든-서비스--골든-시그널-지연--트래픽--에러--포화)과 같은 지표를 씁니다.
+SLI는 **사용자 요청만** 셉니다. `/health` · `/metrics`(점검 · 수집)와 `/internal`(서비스끼리의 호출)을 빼고,
+분자 · 분모 · 느린 요청 · "1시간 50건" 요청 수에 **똑같은 조건**(`uri!~"/health/.*|/metrics|/internal/.*"`)을 씁니다.
+하나라도 다르면 비율이 틀어집니다. `/internal`의 5xx는 `IdeaConnectionInternalErrors` 건수 경보로 따로 봅니다(12/14, #298).
 
 ```promql
 # 가용성: 5xx가 아닌 요청 비율 (서비스별, 최근 1일)
@@ -832,16 +836,16 @@ Redis 중지 전 같은 서버의 복구 명령을 준비하고, 예상 밖 영�
 # 그래서 5xx 쪽이 비면 같은 서비스의 전체 요청 × 0(= 에러 0건)으로 채운다(`or`)
 1 - (
   (
-    sum by (job)(rate(http_server_requests_seconds_count{namespace="ideaconnection-prod", status=~"5..", uri!="/metrics", uri!~"/health.*"}[1d]))
+    sum by (job)(rate(http_server_requests_seconds_count{namespace="ideaconnection-prod", status=~"5..", uri!~"/health/.*|/metrics|/internal/.*"}[1d]))
     or
-    sum by (job)(rate(http_server_requests_seconds_count{namespace="ideaconnection-prod", uri!="/metrics", uri!~"/health.*"}[1d])) * 0
+    sum by (job)(rate(http_server_requests_seconds_count{namespace="ideaconnection-prod", uri!~"/health/.*|/metrics|/internal/.*"}[1d])) * 0
   )
   /
-  sum by (job)(rate(http_server_requests_seconds_count{namespace="ideaconnection-prod", uri!="/metrics", uri!~"/health.*"}[1d]))
+  sum by (job)(rate(http_server_requests_seconds_count{namespace="ideaconnection-prod", uri!~"/health/.*|/metrics|/internal/.*"}[1d]))
 )
 
 # 지연: p95 (서비스별, 최근 5분)
-histogram_quantile(0.95, sum by (job, le)(rate(http_server_requests_seconds_bucket{namespace="ideaconnection-prod", uri!="/metrics", uri!~"/health.*"}[5m])))
+histogram_quantile(0.95, sum by (job, le)(rate(http_server_requests_seconds_bucket{namespace="ideaconnection-prod", uri!~"/health/.*|/metrics|/internal/.*"}[5m])))
 
 # DB 연결 상태 — 지금 값 (1 = 정상, 0 = 연결 실패). 대시보드 · 경보용
 mysql_up{job="db-vm-mysql"}
@@ -861,6 +865,29 @@ avg_over_time(redis_up{job="db-vm-redis"}[1d])
   판단 못 함, 넘었을 가능성 큼)입니다. 그래서 **#314 대응이 SLO 유지 조건**입니다. 대응 전까지 file은 위험 구간으로 봅니다.
 - 요청이 몇 건뿐이면 파드가 새로 뜬 직후의 첫 요청을 `rate()` · `increase()`가 놓치기도 합니다(시계열이 처음 생길 때의 값은
   늘어난 양으로 세지 않음). 이때는 누적 값(`_count` · `_sum`)으로 확인합니다(#314 12/11).
+
+### 기록 규칙 (S2, #298)
+
+소진 속도 경보와 에러 예산 패널은 아래 미리 계산한 값을 씁니다(`deploy/manifests/monitoring/dev/ideaconnection-slo.yaml`, dev 먼저).
+
+| 이름 | 뜻 |
+|---|---|
+| `namespace_job:idcn_requests:rate5m` · `30m` · `1h` · `6h` | 사용자 요청 수(초당) |
+| `namespace_job:idcn_error_ratio:rate…` | 그중 5xx 비율. 5xx가 없으면 0 |
+| `namespace_job:idcn_slow_ratio:rate…` | 그중 500ms를 넘은 비율 |
+| `namespace_job:idcn_requests:increase1h` | 최근 1시간 요청 수(경보의 50건 조건) |
+
+- **사용자 요청만 셉니다.** `/health` · `/metrics`와 함께 `/internal`(서비스끼리의 호출)도 뺍니다. dev 7일 기준
+  notification은 경보 웹훅 503(#339)이 요청의 약 16%, user는 소속 확인이 약 32%라 넣으면 사용자가 겪는 품질과
+  달라집니다. 소속 확인처럼 사용자 요청 중에 부르는 내부 호출은 실패하면 호출한 쪽 사용자 요청에 5xx로 잡히지만,
+  예약 알림 · 경보 웹훅 · 메일 수신자 조회 · LiveKit 웹훅 같은 뒤쪽 호출은 잡히지 않아 `/internal` 5xx 건수 경보
+  (`IdeaConnectionInternalErrors`, 10분 5건 이상)를 따로 둡니다(12/14, #298).
+- 0.5초 구간은 Spring에 12/14부터 있어서, 느린 요청 비율은 그 전 구간을 포함하는 동안(최대 6시간) 실제보다 높게 나옵니다.
+- 서비스 대시보드(`IdeaConnection 서비스`) 맨 아래에 **남은 에러 예산(7일, 가용성 · 응답 500ms)**과 **소진 속도(1시간 · 6시간)**
+  패널을 둡니다. 응답 SLO p95 500ms는 "500ms 넘는 요청 5%까지"로 바꿔 셉니다. 7일 예산은 원래 지표로 계산해 dev · prod 모두
+  보이고, 소진 속도는 기록 규칙을 써서 지금은 dev만 보입니다. 요청이 없으면 0%가 아니라 "요청 없음"으로 보입니다.
+- dev 예산은 일부러 넣는 장애 시험(#322) · 부하 테스트 때문에 자주 0% 아래로 내려갑니다(12/14 기준 file −400%, chat −4,710%).
+  dev 패널은 경보가 제대로 도는지 보는 용도이고, 실제 서비스 품질은 prod 패널로 봅니다.
 
 ### 지표가 없는 구간과 실제 장애 구분
 
