@@ -19,8 +19,6 @@ for app in user-service file-service chat-service web board-service calendar-ser
       --namespace "ideaconnection-$environment"
       -f "$DEPLOY_DIR/values/$app/values.yaml"
       -f "$DEPLOY_DIR/values/$app/values-$environment.yaml"
-      --set-string "image.repository=example.invalid/hellocloud/$app"
-      --set-string image.tag=0000000
     )
     helm lint "$CHART" --strict "${args[@]}"
     if [[ -n "${HELM_RENDER_OUTPUT_DIR:-}" ]]; then
@@ -51,8 +49,6 @@ canary_args=(
   -f "$DEPLOY_DIR/values/file-service/values.yaml"
   -f "$DEPLOY_DIR/values/file-service/values-dev.yaml"
   -f "$DEPLOY_DIR/values/file-service/values-canary-dev.yaml"
-  --set-string image.repository=example.invalid/hellocloud/file-service
-  --set-string image.tag=0000000
 )
 canary_chart="$DEPLOY_DIR/charts/spring-service"
 helm lint "$canary_chart" --strict "${canary_args[@]}"
