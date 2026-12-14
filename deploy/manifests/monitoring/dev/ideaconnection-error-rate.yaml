@@ -33,3 +33,17 @@ spec:
           annotations:
             summary: "IdeaConnection {{ $labels.job }} HTTP 5xx 에러율 5% 초과"
             description: "{{ $labels.job }} 서비스의 최근 5분간 HTTP 5xx 에러율이 5%를 초과한 상태가 5분 동안 지속되었습니다."
+    # 12/8 dev cp가 메모리 부족으로 약 20분 멈췄다. 멈추기 전에 알아채려고 cp의 남은 메모리를 본다(#298 ⑥-1)
+    - name: ideaconnection.node
+      rules:
+        - alert: IdeaConnectionControlPlaneMemoryLow
+          expr: |
+            node_memory_MemAvailable_bytes{job="node-exporter"}
+              * on (instance) group_left (nodename) node_uname_info{nodename=~".*-cp"}
+            < 500 * 1024 * 1024
+          for: 3m
+          labels:
+            severity: critical
+          annotations:
+            summary: "{{ $labels.nodename }} 남은 메모리 500Mi 미만"
+            description: "{{ $labels.nodename }}의 남은 메모리가 3분 동안 500Mi보다 적습니다. cp에서 VS Code 원격 접속 · 빌드를 하고 있지 않은지 확인하세요."
