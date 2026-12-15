@@ -4,6 +4,7 @@
 // normal: 화면 하나를 켜 둔 정상 사용자(2초마다 1건). 429가 0건이어야 한다
 // spoof: 토큰 없이 normal의 사용자 ID 헤더를 붙여 보낸다. 입구가 그 헤더를 지우므로 normal의 한도가 줄면 안 된다
 // baseline: k6 기준 부하 계정. 한도에서 빠지므로 429가 0건이어야 한다
+// ABUSE=0이면 flood와 spoof를 빼고 보낸다. normal의 p95를 몰아 보내는 사용자가 있을 때와 비교하는 대조군이다
 // 클러스터에서는 job.yaml이 실행한다. 비밀번호는 Secret에서 환경 변수로만 받는다.
 import http from 'k6/http';
 import { check, fail, sleep } from 'k6';
@@ -13,6 +14,7 @@ const BASE_URL = __ENV.BASE_URL || 'http://10.10.24.101';
 const REALM = __ENV.KC_REALM || 'hellocloud';
 const CLIENT_ID = __ENV.KC_CLIENT_ID || 'k6-loadtest';
 const DURATION_S = Number(__ENV.DURATION_S || 180);
+const ABUSE = __ENV.ABUSE !== '0';
 const LIMIT = Number(__ENV.LIMIT || 300);
 // 한도 서버와 k6의 시계가 조금 달라 창 경계의 몇 건이 옆 창으로 넘어갈 수 있다
 const WINDOW_SLACK = Number(__ENV.WINDOW_SLACK || 5);
@@ -27,19 +29,22 @@ const one = (exec) => ({ executor: 'per-vu-iterations', vus: 1, iterations: 1, m
 
 export const options = {
   scenarios: {
-    flood: one('flood'),
     normal: one('normal'),
-    spoof: one('spoof'),
     baseline: one('baseline'),
+    ...(ABUSE && { flood: one('flood'), spoof: one('spoof') }),
   },
   thresholds: {
-    flood_max_allowed_per_window: [`value<=${LIMIT + WINDOW_SLACK}`],
-    'limited{scenario:flood}': ['count>0'],
     'limited{scenario:normal}': ['count==0'],
-    'limited{scenario:spoof}': ['count==0'],
     'limited{scenario:baseline}': ['count==0'],
-    'checks{scenario:flood}': ['rate==1'],
-    'checks{scenario:spoof}': ['rate==1'],
+    // 기준(500ms)보다 결과에 normal만의 p95를 찍는 것이 목적이다
+    'http_req_duration{scenario:normal}': ['p(95)<500'],
+    ...(ABUSE && {
+      flood_max_allowed_per_window: [`value<=${LIMIT + WINDOW_SLACK}`],
+      'limited{scenario:flood}': ['count>0'],
+      'limited{scenario:spoof}': ['count==0'],
+      'checks{scenario:flood}': ['rate==1'],
+      'checks{scenario:spoof}': ['rate==1'],
+    }),
   },
   summaryTrendStats: ['min', 'avg', 'p(95)', 'max'],
 };
