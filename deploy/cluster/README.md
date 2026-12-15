@@ -455,6 +455,17 @@ ssh t4-db 'R=$(grep "^REDIS_PASSWORD=" /opt/redis/.env | cut -d= -f2-); printf "
 - Secret을 바꿔도 이미 뜬 파드는 모릅니다. `kubectl rollout restart deployment/user-service -n ideaconnection-dev`로 다시 띄웁니다
 - Redis 로그의 `Memory overcommit must be enabled` 경고는 디스크 저장 중 메모리가 모자랄 때의 이야기라, 저장을 끈 지금은 영향이 없습니다
 
+**요청 한도 Redis 비밀번호** — 사용자별 요청 한도(RS-05, #351)의 한도 서버도 같은 Redis에 요청 횟수를 둡니다. `envoy-gateway-dev`를 이 설정으로 처음 동기화하기 전에 한 번 합니다. 내 PC(WSL)에서 실행하며 비밀번호는 화면에 나오지 않습니다.
+
+```bash
+ssh t4-db 'grep "^REDIS_PASSWORD=" /opt/redis/.env | cut -d= -f2- | tr -d "\n"' | ssh t4-dev-cp 'kubectl -n envoy-gateway-system create secret generic envoy-ratelimit-redis --from-file=REDIS_AUTH=/dev/stdin'
+```
+- 확인 (cp에서): `kubectl -n envoy-gateway-system get secret envoy-ratelimit-redis -o jsonpath='{.data}' | grep -o REDIS_AUTH`
+- 동기화 전 확인: 한도 서버가 컨트롤러와 주고받을 인증서 `kubectl -n envoy-gateway-system get secret envoy-rate-limit`가 있어야 합니다. dev는 certgen을 다시 돌리지 않으므로(values-dev의 hook Skip) 없으면 한도 서버가 뜨지 않습니다
+- 반영: `argocd app diff envoy-gateway-dev`로 바뀌는 곳이 설정(ConfigMap `envoy-gateway-config`)뿐인지 보고 동기화한 뒤, 차트가 설정 변경으로 컨트롤러를 다시 띄우지 않으므로 `kubectl -n envoy-gateway-system rollout restart deployment/envoy-gateway`. 한도 서버 `envoy-ratelimit`이 Running이고 로그에 Redis 연결 오류가 없으면 정상
+- **순서:** 한도 정책(`deploy/manifests/gateway/dev/rate-limit-policy.yaml`)은 이 반영이 끝난 뒤에 머지합니다. 한도 설정이 꺼진 상태에서 정책이 먼저 들어가면 Envoy Gateway가 Gateway의 모든 경로에 500을 돌려줍니다
+- Redis에 닿지 못해도 요청은 막지 않고 통과합니다(한도만 꺼짐). 그래서 NetworkPolicy를 걸 때 한도 서버 → DB VM 6379를 열었는지 꼭 확인합니다
+
 **chat Secret 만들기** — chat을 dev에 처음 배포하기 전에 한 번 합니다. 내 PC(WSL)에서 실행합니다. 비밀번호는 DB VM의 `.env`에서 cp의 `kubectl`로 바로 넘어가므로 화면 · 파일 · 명령 기록에 남지 않습니다.
 
 1. **확인 (클러스터를 바꾸지 않음)** — 키 이름 6개만 나오면 정상

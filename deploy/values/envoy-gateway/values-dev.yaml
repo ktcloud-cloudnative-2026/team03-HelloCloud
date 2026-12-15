@@ -9,3 +9,23 @@ certgen:
 topologyInjector:
   annotations:
     argocd.argoproj.io/hook: Skip
+# 사용자별 요청 한도(RS-05, #351)를 세는 한도 서버를 켠다. 횟수는 DB VM Redis에 둔다.
+# 차트 기본 설정(controllerName 등)은 Helm이 합치므로 다시 쓰지 않는다.
+# Redis 비밀번호는 손으로 만든 Secret에서만 받는다(deploy/cluster/README.md "요청 한도 Redis 비밀번호")
+config:
+  envoyGateway:
+    rateLimit:
+      backend:
+        type: Redis
+        redis:
+          url: 10.10.24.10:6379
+    provider:
+      kubernetes:
+        rateLimitDeployment:
+          container:
+            env:
+              - name: REDIS_AUTH
+                valueFrom:
+                  secretKeyRef:
+                    name: envoy-ratelimit-redis
+                    key: REDIS_AUTH
