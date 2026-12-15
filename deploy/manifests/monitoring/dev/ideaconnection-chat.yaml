@@ -22,10 +22,11 @@ spec:
       - name: job
         matchType: "!~"
         value: "notification-service"
-      # 서비스 다운 경보는 job 대신 deployment 이름표에 서비스 이름이 있다
+      # 서비스 다운 경보는 job 대신 deployment 이름표에 서비스 이름이 있다.
+      # 앱 채팅은 notification → chat 순서로 전달되니 chat 자신의 다운도 받을 곳이 없어 Discord로만 받는다
       - name: deployment
         matchType: "!~"
-        value: "notification-service"
+        value: "notification-service|chat-service"
     groupBy: [alertname, namespace, job]
     # US-19 "5초 안에 도착" 기준 때문에 첫 전달은 1초로 둔다. 같은 묶음 다시 보내기만 늘린다
     groupWait: 1s

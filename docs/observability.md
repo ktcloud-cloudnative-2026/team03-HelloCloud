@@ -926,10 +926,12 @@ avg_over_time(redis_up{job="db-vm-redis"}[1d])
   경보가 울리지 않는 것이 정상이고, 장애 기록에는 "1분 안에 자동 복구"로 적습니다. 1분을 넘겨 0개면 `IdeaConnectionServiceDown`이
   울리고, 그때부터 MTTD를 잽니다.
 - **남는 한계**: 파드가 내려간 동안 들어온 요청은 envoy-gateway가 503으로 돌려보내는데, 이 503은 앱 지표에 없어 에러 예산에 잡히지
-  않습니다. gateway 지표를 SLI에 보탤지는 S3에서 합성 감시(주기적으로 대신 요청해 보는 감시)와 함께 봅니다. 요청이 아주 적은 prod에서
+  않습니다. 파드는 Ready인데 응답 없이 멈춰 gateway에서 시간 초과(504)가 나는 경우도 같아서, 소진 속도 경보도
+  `IdeaConnectionServiceDown`도 울리지 않습니다. gateway 지표를 SLI에 보탤지는 S3에서 합성 감시(주기적으로 대신 요청해 보는 감시)와 함께 봅니다. 요청이 아주 적은 prod에서
   앱은 살아 있고 5xx만 몇 건 나면 건수 경보(5건)에도 못 미칠 수 있습니다.
 - 소진 속도 경보는 1시간 50건 조건이 있어 dev 시험 · ⑧ 리허설 때는 k6로 배경 요청을 같이 흘립니다.
-- critical 두 개는 앱 채팅(US-19)에도 보냅니다. notification-service 자신의 경보는 보내지 않습니다(#339).
+- critical 두 개는 앱 채팅(US-19)에도 보냅니다. notification-service 자신의 경보는 보내지 않습니다(#339). 앱 채팅은 notification → chat
+  순서로 전달되니 chat-service 자신의 다운도 Discord로만 받습니다.
 
 ### 지표가 없는 구간과 실제 장애 구분
 
