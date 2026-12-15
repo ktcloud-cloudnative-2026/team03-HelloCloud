@@ -5,5 +5,16 @@ serviceAccount:
 extraEnv:
   - name: OIDC_ALLOWED_CLIENTS
     value: hellocloud-web,k6-loadtest
+  - name: LIVEKIT_API_URL
+    value: http://livekit:7880
+  - name: LIVEKIT_PUBLIC_URL
+    value: ws://10.10.24.101
+  - name: LIVEKIT_KEY_PAIR
+    valueFrom:
+      secretKeyRef:
+        name: livekit-keys
+        key: LIVEKIT_KEYS
+  - name: MEETING_RECORDING_ENABLED
+    value: "false"
 image:
   tag: 800fddd
