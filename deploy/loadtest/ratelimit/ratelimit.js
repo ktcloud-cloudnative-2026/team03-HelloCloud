@@ -1,5 +1,6 @@
 // #351 사용자별 요청 한도(RS-05) 확인. 네 사용자를 동시에 3분 보낸다.
-// flood: 한도(1분 300건)를 넘게 보내는 사용자. 1분 창마다 200이 300건 이하이고, 429마다 Retry-After와 RATE_LIMITED가 있어야 한다
+// flood: 한도(1분 300건)를 넘게 보내는 사용자. 두 경로를 번갈아 불러 합친 200이 1분 창마다 300건 이하이고(경로마다 따로 세면 실패),
+//        429마다 Retry-After와 RATE_LIMITED가 있어야 한다
 // normal: 화면 하나를 켜 둔 정상 사용자(2초마다 1건). 429가 0건이어야 한다
 // spoof: 토큰 없이 normal의 사용자 ID 헤더를 붙여 보낸다. 입구가 그 헤더를 지우므로 normal의 한도가 줄면 안 된다
 // baseline: k6 기준 부하 계정. 한도에서 빠지므로 429가 0건이어야 한다
@@ -16,6 +17,8 @@ const LIMIT = Number(__ENV.LIMIT || 300);
 // 한도 서버와 k6의 시계가 조금 달라 창 경계의 몇 건이 옆 창으로 넘어갈 수 있다
 const WINDOW_SLACK = Number(__ENV.WINDOW_SLACK || 5);
 const ME = `${BASE_URL}/api/users/me`;
+// 서비스가 다른 두 경로(user의 /api/users, /api/orgs 매치). 조직 소속과 무관하게 200
+const FLOOD_PATHS = [ME, `${BASE_URL}/api/orgs?page=0&size=1`];
 
 const limited = new Counter('limited');
 const floodMaxAllowed = new Gauge('flood_max_allowed_per_window');
@@ -76,7 +79,8 @@ function loop(send, pauseS, onResponse) {
 
 export function flood(data) {
   const allowed = {};
-  loop(() => http.get(ME, auth(data.tokens.flood)), 0.1, (res) => {
+  let n = 0;
+  loop(() => http.get(FLOOD_PATHS[n++ % FLOOD_PATHS.length], auth(data.tokens.flood)), 0.1, (res) => {
     const window = Math.floor(Date.now() / 60000);
     if (res.status === 200) allowed[window] = (allowed[window] || 0) + 1;
     if (res.status === 429) {
