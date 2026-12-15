@@ -6,7 +6,9 @@ from uuid import UUID
 from fastapi import HTTPException
 from livekit import api
 
-from application import app, grants, join, queue_pending_transcripts, recording_key, room_egress, room_name
+from application import (
+    app, grants, join, livekit_config, queue_pending_transcripts, recording_key, room_egress, room_name,
+)
 
 
 class AccessGrantTest(unittest.TestCase):
@@ -34,6 +36,27 @@ class AccessGrantTest(unittest.TestCase):
         self.assertEqual(output.file_type, api.EncodedFileType.OGG)
         self.assertEqual(output.filepath, recording_key(name))
         self.assertTrue(output.disable_manifest)
+
+    def test_single_server_key_pair(self):
+        urls = {"LIVEKIT_API_URL": "http://livekit:7880", "LIVEKIT_PUBLIC_URL": "ws://localhost"}
+        with patch.dict(os.environ, {**urls, "LIVEKIT_KEY_PAIR": "test: fixture"}, clear=True):
+            self.assertEqual(livekit_config()[2:], ["test", "fixture"])
+        for pair in ("missing", "key: ", ": secret", "one: a\ntwo: b"):
+            with self.subTest(pair=pair), patch.dict(os.environ, {**urls, "LIVEKIT_KEY_PAIR": pair}, clear=True):
+                with self.assertRaises(HTTPException) as error:
+                    livekit_config()
+                self.assertEqual(error.exception.status_code, 503)
+
+    def test_separate_credentials_still_work(self):
+        settings = {"LIVEKIT_API_URL": "http://livekit:7880", "LIVEKIT_PUBLIC_URL": "ws://localhost",
+                    "LIVEKIT_API_KEY": "test", "LIVEKIT_API_SECRET": "fixture"}
+        with patch.dict(os.environ, settings, clear=True):
+            self.assertEqual(livekit_config()[2:], ["test", "fixture"])
+
+    def test_explicit_opt_out_omits_egress_from_room_request(self):
+        with patch.dict(os.environ, {"MEETING_RECORDING_ENABLED": "false"}, clear=True):
+            request = api.CreateRoomRequest(name="test", egress=room_egress("test"))
+            self.assertFalse(request.HasField("egress"))
 
     def test_missing_recording_configuration_is_explicit(self):
         with patch.dict(os.environ, {}, clear=True), patch.object(app.state, "redis", None, create=True):

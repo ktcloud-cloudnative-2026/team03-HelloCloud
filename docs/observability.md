@@ -144,6 +144,7 @@ k6 스크립트 하나로 두 가지를 잽니다. 파일은 [deploy/loadtest/ac
 | 11/25 | 권한 회수 (최대, 3회차) | 57ms | 57ms | 57ms | 1ms | ✅ 기준 5초 안, 다시 열림 없음 |
 | 11/25 | 조직 간 차단 (403 · 404 아닌 것) | 0건 | 0건 | 0건 | - | ✅ 양방향 18건 모두 403 |
 | 11/25 | 권한 회수, keepalive 뒤 (최대, 3회차) | 43ms | 43ms | 43ms | 1ms | ✅ 기준 5초 안, 다시 열림 없음 |
+| 12/15 | 권한 회수, 소속 확인 3초 캐시 뒤 (최대, 3회차) | 26ms | 3,083ms | 26ms | 1ms | ✅ 기준 5초 안, 다시 열림 없음 ([RS-04 결과](advanced/resilience.md#rs-04-소속-확인-캐시-결과-1215-dev)) |
 
 11/25 조건: user · file `6b6356a`, chat `37db219`(허용 클라이언트에 k6-loadtest, #219), 세 서비스 모두 Istio 사이드카와 user 내부 API 접근 정책(#217).
 세 서비스 모두 제거 응답 뒤 첫 확인(0.5초 간격)에서 바로 403이었습니다. 첫 측정은 chat의 Redis 연결이 1시간 넘게 조용하면
@@ -358,6 +359,8 @@ k6 수신 결과까지 함께 확인해 서로 다른 파드 간 메시지 100�
 | (dev) 사용자 요청 5xx 비율이 30분 · 6시간 모두 3% 초과, 1시간 50건 이상 (`IdeaConnectionErrorBudgetBurnWarning`, warning) | Discord #alertmanager-관리 | 같음 |
 | (dev) 1시간 50건 미만일 때 사용자 요청 5xx가 10분 동안 5건 이상 (`IdeaConnectionErrorsLowTraffic`, warning) | Discord #alertmanager-관리 | 같음 |
 | (dev) 앱 Deployment의 준비된 파드가 1분 넘게 0개 (`IdeaConnectionServiceDown`, critical) | Discord #alertmanager-관리 · 앱 채팅 | 파드 이벤트 · 로그 확인, 같은 런북 |
+| (dev) 사용자 요청 중 500ms 넘은 비율이 5분 · 30분 모두 30% 초과, 1시간 50건 이상 (`IdeaConnectionLatencyBudgetBurnFast`, warning) | Discord #alertmanager-관리 | 느린 경로 · DB · 호출 대상 지연 확인 |
+| (dev) 사용자 요청 중 500ms 넘은 비율이 30분 · 6시간 모두 15% 초과, 1시간 50건 이상 (`IdeaConnectionLatencyBudgetBurnSlow`, warning) | Discord #alertmanager-관리 | 같음 |
 | (prod) HTTP 5xx 에러율 5% 초과가 5분 지속 (`IdeaConnectionHighErrorRate`, ⑧ 리허설 뒤 위 dev 경보로 바꿈) | Discord #alertmanager-관리 | [HTTP 5xx 경보 대응](runbook.md#http-5xx-에러율-경보-대응) |
 | 내부 호출(`/internal`) 5xx가 10분 동안 5건 이상 (`IdeaConnectionInternalErrors`) | Discord #alertmanager-관리 | 해당 서비스 로그 · 호출한 쪽(예약 알림, 경보 웹훅 등) 확인 |
 | dev cp 남은 메모리 500Mi 미만이 3분 지속 (`IdeaConnectionControlPlaneMemoryLow`) | Discord #alertmanager-관리 | cp에서 VS Code 원격 접속 · 빌드 중단, API 서버 메모리 확인 |
@@ -914,6 +917,8 @@ avg_over_time(redis_up{job="db-vm-redis"}[1d])
 | `IdeaConnectionErrorBudgetBurnWarning` | 30분 · 6시간 창 모두 6배(5xx 3%) 초과, 1시간 50건 이상 | warning | 일부 실패용 |
 | `IdeaConnectionErrorsLowTraffic` | 1시간 50건 미만일 때 10분 동안 5xx 5건 이상 | warning | 요청 적을 때 보충 |
 | `IdeaConnectionServiceDown` | 앱 Deployment(replicas > 0)의 준비된 파드가 1분 넘게 0개 | critical | 약 2분 |
+| `IdeaConnectionLatencyBudgetBurnFast` | 500ms 넘는 비율이 5분 · 30분 창 모두 6배(30%) 초과, 1시간 50건 이상 | warning | 전부 느려지면 약 9분, 절반이면 약 18분 |
+| `IdeaConnectionLatencyBudgetBurnSlow` | 500ms 넘는 비율이 30분 · 6시간 창 모두 3배(15%) 초과, 1시간 50건 이상 | warning | 조금씩 오래 느린 경우용 |
 
 - **critical 긴 창을 30분으로 줄였습니다.** SRE 책의 1시간 창은 30일 예산 기준입니다. 우리는 7일 예산이고 MTTD 5분(OB-05)이 목표라,
   1시간 창으로는 완전 장애 때 7.2%에 닿는 데만 약 4.3분이 걸려 수집 · 평가 · `for`를 더하면 약 6분입니다. 30분 창은 약 2.2분이고,
@@ -929,6 +934,13 @@ avg_over_time(redis_up{job="db-vm-redis"}[1d])
   않습니다. 파드는 Ready인데 응답 없이 멈춰 gateway에서 시간 초과(504)가 나는 경우도 같아서, 소진 속도 경보도
   `IdeaConnectionServiceDown`도 울리지 않습니다. gateway 지표를 SLI에 보탤지는 S3에서 합성 감시(주기적으로 대신 요청해 보는 감시)와 함께 봅니다. 요청이 아주 적은 prod에서
   앱은 살아 있고 5xx만 몇 건 나면 건수 경보(5건)에도 못 미칠 수 있습니다.
+- **응답 500ms 경보는 배수를 낮추고 warning만 둡니다(⑤).** 응답 예산은 5%라 소진 속도는 아무리 빨라도 20배(전부 느림)가 한계입니다.
+  SRE 책의 14.4배는 예산이 1% 이하라 한계가 100배 이상일 때의 숫자라, 그대로 쓰면 72%가 되어 "전부 느려짐"만 잡고 절반 느려짐은
+  `Slow`가 울리기까지 약 3.6시간 걸립니다(#373 리뷰). 그래서 6배(30%) · 3배(15%)로 낮췄습니다. 그래도 전부 느려졌을 때 약 9분이라
+  MTTD 5분 대상이 될 수 없습니다. 다른 서비스를 부르는 쪽에 시간 초과가 걸려 있으면 느려질 때 5xx가 나서 가용성 critical이 먼저
+  울립니다(RS-06 user 2초 지연 때 file의 1초 시간 초과로 5xx, #322). 사용자 요청이 그냥 느리기만 하면 5xx가 나지 않으니, 그런
+  품질 저하는 warning으로 받습니다. 요청이 적을 때의 건수 경보는
+  두지 않습니다(몇 건으로 비율이 크게 흔들림). prod는 #331대로 당분간 대시보드로 봅니다.
 - 소진 속도 경보는 1시간 50건 조건이 있어 dev 시험 · ⑧ 리허설 때는 k6로 배경 요청을 같이 흘립니다.
 - critical 두 개는 앱 채팅(US-19)에도 보냅니다. notification-service 자신의 경보는 보내지 않습니다(#339). 앱 채팅은 notification → chat
   순서로 전달되니 chat-service 자신의 다운도 Discord로만 받습니다.

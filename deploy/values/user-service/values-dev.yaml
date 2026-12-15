@@ -1,6 +1,6 @@
 replicaCount: 1
 image:
-  tag: "74d954b"
+  tag: "8f6f662"
 autoscaling:
   enabled: true
   maxReplicas: 2
