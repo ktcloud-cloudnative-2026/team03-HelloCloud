@@ -1,5 +1,5 @@
 image:
-  tag: "ds05-rollback-test-20261215-051057"
+  tag: "74d954b"
 serviceAccount:
   create: false
 
