@@ -462,7 +462,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "1 - ((sum by (job)(increase(http_server_requests_seconds_count{namespace=\"$namespace\", uri!~\"/health/.*|/metrics|/internal/.*\", status=~\"5..\"}[7d])) or sum by (job)(increase(http_server_requests_seconds_count{namespace=\"$namespace\", uri!~\"/health/.*|/metrics|/internal/.*\"}[7d])) * 0) / sum by (job)(increase(http_server_requests_seconds_count{namespace=\"$namespace\", uri!~\"/health/.*|/metrics|/internal/.*\"}[7d]))) / 0.005",
+          "expr": "1 - ((sum by (job)(increase(http_server_requests_seconds_count{namespace=\"$namespace\", uri!~\"/health/.*|/metrics|/internal/.*\", status=~\"5..\"}[7d])) or sum by (job)(increase(http_server_requests_seconds_count{namespace=\"$namespace\", uri!~\"/health/.*|/metrics|/internal/.*\"}[7d])) * 0) / (sum by (job)(increase(http_server_requests_seconds_count{namespace=\"$namespace\", uri!~\"/health/.*|/metrics|/internal/.*\"}[7d])) > 0)) / 0.005",
           "legendFormat": "{{job}}",
           "instant": true
         }
@@ -527,7 +527,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "1 - (1 - sum by (job)(increase(http_server_requests_seconds_bucket{namespace=\"$namespace\", uri!~\"/health/.*|/metrics|/internal/.*\", le=\"0.5\"}[7d])) / sum by (job)(increase(http_server_requests_seconds_bucket{namespace=\"$namespace\", uri!~\"/health/.*|/metrics|/internal/.*\", le=\"+Inf\"}[7d]) and ignoring(le) increase(http_server_requests_seconds_bucket{namespace=\"$namespace\", uri!~\"/health/.*|/metrics|/internal/.*\", le=\"0.5\"}[7d]))) / 0.05",
+          "expr": "1 - (1 - sum by (job)(increase(http_server_requests_seconds_bucket{namespace=\"$namespace\", uri!~\"/health/.*|/metrics|/internal/.*\", le=\"0.5\"}[7d])) / (sum by (job)(increase(http_server_requests_seconds_bucket{namespace=\"$namespace\", uri!~\"/health/.*|/metrics|/internal/.*\", le=\"+Inf\"}[7d]) and ignoring(le) increase(http_server_requests_seconds_bucket{namespace=\"$namespace\", uri!~\"/health/.*|/metrics|/internal/.*\", le=\"0.5\"}[7d])) > 0)) / 0.05",
           "legendFormat": "{{job}}",
           "instant": true
         }

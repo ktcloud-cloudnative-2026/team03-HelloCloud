@@ -13,12 +13,17 @@ spec:
       - name: namespace
         matchType: "=~"
         value: "monitoring|ideaconnection-dev"
+      # 사람이 바로 움직여야 하는 critical만 앱 채팅에도 보낸다(#298 ④)
       - name: alertname
-        matchType: "="
-        value: IdeaConnectionHighErrorRate
+        matchType: "=~"
+        value: "IdeaConnectionErrorBudgetBurnCritical|IdeaConnectionServiceDown"
       # notification이 고장 나면 그 경보를 다시 notification에 보내 실패가 경보가 되는 고리가 생긴다(#339).
       # notification 자신의 경보는 Discord 경로로만 받는다
       - name: job
+        matchType: "!~"
+        value: "notification-service"
+      # 서비스 다운 경보는 job 대신 deployment 이름표에 서비스 이름이 있다
+      - name: deployment
         matchType: "!~"
         value: "notification-service"
     groupBy: [alertname, namespace, job]
