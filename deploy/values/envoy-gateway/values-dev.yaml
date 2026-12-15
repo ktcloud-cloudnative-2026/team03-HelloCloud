@@ -18,7 +18,8 @@ config:
       backend:
         type: Redis
         redis:
-          url: 10.10.24.10:6379
+          # redis://를 빼면 Envoy Gateway가 URL 형식 오류로 시작하지 못한다
+          url: redis://10.10.24.10:6379
     provider:
       kubernetes:
         rateLimitDeployment:
