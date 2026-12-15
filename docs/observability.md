@@ -155,6 +155,23 @@ keepalive 뒤 조건: chat `d48ca96`(Redis Publisher · Subscriber 30초 PING, #
 3회차 17 ~ 43ms(평균 약 30ms)로 첫 확인에서 바로 403이었습니다. 남는 한계: Redis 재시작 · 네트워크 장애로 끊긴 몇 초 사이의
 멤버 제거 알림은 Pub/Sub이라 여전히 사라집니다. 새 요청은 소속 확인으로 막히고, 이미 열린 WebSocket만 해당합니다.
 
+### 요청 한도 측정 (dev, #351)
+
+사용자별 요청 한도(RS-05, 사용자당 1분 300건)를 확인합니다. 파일은 [deploy/loadtest/ratelimit/](../deploy/loadtest/ratelimit/)에 있고,
+권한 측정과 같은 계정 Secret 셋으로 네 사용자를 동시에 3분 보냅니다. 조직 소속과 무관한 user 조회만 부릅니다.
+
+| 사용자 | 계정 | 보내는 양 | 통과 기준 |
+|---|---|---|---|
+| 몰아 보내는 사용자 | `k6-access-member-credentials` | 초당 약 9건, `/api/users/me` · `/api/orgs` 번갈아(경로마다 따로 세지 않는지) | 1분 창마다 200이 300건 이하(시계 차이 5건 허용), 429마다 `Retry-After`와 `RATE_LIMITED` |
+| 정상 사용자 | `k6-access-owner-credentials` | 2초마다 1건(화면 하나) | 429 0건 |
+| 위조 요청 | 토큰 없음, 정상 사용자의 ID 헤더 | 초당 약 9건 | 모두 401(서비스), 429 0건. 정상 사용자 429도 0건이어야 헤더를 지운 것 |
+| 기준 부하 계정 | `k6-loadtest-credentials` | 초당 약 9건 | 429 0건(한도 제외) |
+
+- 실행 · 정리는 6장의 부하 테스트와 같고 폴더만 `deploy/loadtest/ratelimit/`, Job 이름은 `k6-rate-limit`입니다.
+  cp의 `kubectl logs -f`가 끊기면 `kubectl -n loadtest wait --for=condition=complete --timeout=6m job/k6-rate-limit` 뒤 `logs`로 봅니다
+- 같은 1분 창 안에서 다시 돌리면 앞 실행의 횟수가 남아 있으니, 끝나고 1분 넘게 기다린 뒤 다시 돌립니다
+- 한도 횟수는 user · chat과 같은 DB VM Redis에 있습니다. Redis를 멈추는 장애 주입(RS-06) 중에는 한도도 꺼지므로 결과를 읽을 때 감안합니다
+
 ### 채팅 실시간 전달 측정 (dev, #240)
 
 US-06 성공 기준인 다른 파드 사용자에게 메시지 100건을 1초 이내에 전달하는지 확인했습니다.

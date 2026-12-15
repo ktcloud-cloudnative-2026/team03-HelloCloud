@@ -1,0 +1,45 @@
+# 요청 한도(RS-05, #351)가 사용자마다 셀 수 있게 Gateway가 로그인 토큰에서 사용자 ID를 꺼낸다.
+# 권한 판단은 지금처럼 각 서비스가 하고, Gateway는 서명이 진짜인지만 본다.
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: SecurityPolicy
+metadata:
+  name: user-identity
+  namespace: ideaconnection-dev
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: Gateway
+      name: hellocloud-gateway
+  jwt:
+    # 사용자를 구분하는 용도라 막지 않는다. 토큰이 없거나, 만료됐거나, 다른 발급자(LiveKit 회의 입장, Keycloak 관리 콘솔)여도
+    # 그대로 서비스로 보내고 401 판단은 지금처럼 서비스가 한다. 서명이 맞는 토큰일 때만 x-user-id가 붙는다
+    failOpen: true
+    providers:
+      - name: keycloak
+        issuer: http://10.10.24.101/realms/hellocloud
+        remoteJWKS:
+          uri: http://keycloak.keycloak.svc.cluster.local:8080/realms/hellocloud/protocol/openid-connect/certs
+        # 기본값은 쿼리의 access_token도 읽어 LiveKit 입장 주소(/rtc?access_token=)까지 검사하므로 헤더로 좁힌다
+        extractFrom:
+          headers:
+            - name: Authorization
+              valuePrefix: "Bearer "
+        claimToHeaders:
+          - claim: sub
+            header: x-user-id
+---
+# 바깥에서 붙여 온 x-user-id를 맨 먼저 지운다. 남기면 토큰 없이 남의 ID를 붙여 그 사람 한도를 깎을 수 있다
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: ClientTrafficPolicy
+metadata:
+  name: strip-user-identity
+  namespace: ideaconnection-dev
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: Gateway
+      name: hellocloud-gateway
+  headers:
+    earlyRequestHeaders:
+      remove:
+        - x-user-id

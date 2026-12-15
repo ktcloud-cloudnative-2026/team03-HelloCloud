@@ -1,0 +1,45 @@
+# 사용자별 요청 한도(RS-05, #351). 사용자(토큰의 sub)마다 1분 300건.
+# 근거: 화면을 켜 두면 탭 하나에 1분 최대 30건, 바쁘게 쓰면 60 ~ 70건(12/15 dev 측정). 탭 여러 개여도 두 배 넘게 여유
+# 1분 창이 바뀌는 순간에는 최대 600건까지 지나갈 수 있다. 횟수는 한도 서버가 DB VM Redis에 두고, 닿지 못하면 통과시킨다
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: BackendTrafficPolicy
+metadata:
+  name: user-rate-limit
+  namespace: ideaconnection-dev
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: Gateway
+      name: hellocloud-gateway
+  rateLimit:
+    global:
+      rules:
+        - clientSelectors:
+            - headers:
+                - name: x-user-id
+                  type: Distinct
+                # k6 기준 부하 계정(k6-loadtest-credentials)은 세지 않는다. 한 계정으로 초당 약 150건을 보내 SC-02 · DS-05 측정이 막히기 때문
+                - name: x-user-id
+                  value: ea710df9-0168-4d5d-a8d6-70b8bd1db8e2
+                  invert: true
+          limit:
+            requests: 300
+            unit: Minute
+          # 기본값(false)이면 경로(/api/users, /api/files ...)마다 따로 센다. 측정한 30 ~ 70건도 모든 API를 합친 수라 합쳐 센다
+          shared: true
+  # Envoy가 만든 429에만 다시 시도 시각과 웹이 보여 줄 안내를 붙인다. 서비스가 보낸 응답은 건드리지 않는다
+  responseOverride:
+    - match:
+        statusCodes:
+          - type: Value
+            value: 429
+      source: Local
+      response:
+        contentType: application/json
+        body:
+          type: Inline
+          inline: '{"code":"RATE_LIMITED","message":"요청이 너무 많습니다. 1분 뒤 다시 시도해 주세요."}'
+        header:
+          set:
+            - name: Retry-After
+              value: "60"
