@@ -53,11 +53,11 @@
 
 | 항목 | 내용 |
 |---|---|
-| 경보 이름 | `IdeaConnectionHighErrorRate` |
-| 발생 조건 | 최근 5분간 HTTP 5xx 에러율 5% 초과가 5분 지속 |
+| 경보 이름 | dev: `IdeaConnectionErrorBudgetBurnCritical` · `IdeaConnectionErrorBudgetBurnWarning` · `IdeaConnectionErrorsLowTraffic` · `IdeaConnectionServiceDown` / prod: `IdeaConnectionHighErrorRate` |
+| 발생 조건 | dev: 에러 예산 소진 속도 · 요청 적을 때 5xx 건수 · 준비된 파드 0개([조건](observability.md#소진-속도-경보-s2-298)) / prod: 최근 5분간 HTTP 5xx 에러율 5% 초과가 5분 지속 |
 | 알림 채널 | Discord `#alertmanager-관리` |
-| 대상 환경 | `ideaconnection-dev` |
-| 관련 이슈 | #132 |
+| 대상 환경 | `ideaconnection-dev` · `ideaconnection-prod` |
+| 관련 이슈 | #132, #298 |
 
 #### 1. 경보 발생 확인
 
@@ -95,7 +95,7 @@ kubectl -n ideaconnection-dev describe deploy <서비스명>
 
 원인을 해결한 뒤 정상 API 요청이 처리되는지 확인한다.
 
-Prometheus에서 `IdeaConnectionHighErrorRate` 경보가 해제됐는지 확인한다.
+Prometheus에서 위 경보가 해제됐는지 확인한다. 서비스 다운 경보면 `kubectl -n ideaconnection-<env> get deploy`에서 READY가 1 이상인지도 본다.
 
 Discord에 `RESOLVED - IdeaConnection` 알림이 도착하면 경보 해제를 확인한다.
 
