@@ -35,6 +35,8 @@ spec:
             description: "{{ $labels.job }} 서비스의 최근 5분간 HTTP 5xx 에러율이 5%를 초과한 상태가 5분 동안 지속되었습니다."
         # SLI에서 /internal을 빼면, 사용자가 기다리지 않는 뒤쪽 호출(예약 알림 calendar → notification,
         # 경보 웹훅, 메일 수신자 조회, LiveKit 웹훅)의 실패는 어디에도 안 잡힌다. 그래서 건수로 따로 본다(#298 ①)
+        # 한계: LiveKit 웹훅은 받는 쪽 meeting에 지표가 생긴 뒤부터 잡힌다(#327). 메일 수신자 조회는 한 통에 최대 3번만
+        # 시도해 한 통 실패로는 5건이 안 될 수 있다
         - alert: IdeaConnectionInternalErrors
           expr: |
             sum by (namespace, job, uri) (
@@ -45,7 +47,7 @@ spec:
             severity: warning
           annotations:
             summary: "IdeaConnection {{ $labels.job }} 내부 호출 5xx"
-            description: "{{ $labels.job }}의 {{ $labels.uri }}에서 최근 10분 동안 5xx가 {{ $value | printf \"%.0f\" }}건 났습니다. 사용자 요청이 아닌 뒤쪽 호출이라 에러 예산에는 들어가지 않습니다."
+            description: "{{ $labels.job }}의 {{ $labels.uri }}에서 최근 10분 동안 5xx가 {{ $value | printf \"%.0f\" }}건 났습니다. 서비스끼리의 호출이라 에러 예산에는 들어가지 않습니다."
     # 12/8 dev cp가 메모리 부족으로 약 20분 멈췄다. 멈추기 전에 알아채려고 cp의 남은 메모리를 본다(#298 ⑥-1)
     - name: ideaconnection.node
       rules:
