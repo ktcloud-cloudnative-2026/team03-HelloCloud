@@ -40,6 +40,7 @@ describe('MembershipService', () => {
   });
 
   afterEach(async () => {
+    jest.restoreAllMocks();
     server.closeAllConnections();
     await new Promise((resolve) => server.close(resolve));
     delete process.env.USER_SERVICE_URL;
@@ -131,5 +132,100 @@ describe('MembershipService', () => {
       ServiceUnavailableException,
     );
     expect(hits).toBe(1);
+  });
+
+  describe('소속 확인 캐시 (RS-04, docs/api/user.md 4절)', () => {
+    let now = 1_000_000;
+    const later = (ms: number) => {
+      now += ms;
+    };
+    const member = JSON.stringify({ member: true, role: 'MEMBER' });
+    const notMember = JSON.stringify({ member: false });
+
+    beforeEach(() => {
+      now = 1_000_000;
+      jest.spyOn(Date, 'now').mockImplementation(() => now);
+    });
+
+    it('멤버 맞음은 3초 동안 다시 묻지 않는다', async () => {
+      const service = new MembershipService(metrics);
+      await ask(service);
+      later(2_999);
+      await expect(ask(service)).resolves.toBeUndefined();
+      expect(hits).toBe(1);
+    });
+
+    it('3초가 지나면 다시 묻는다', async () => {
+      const service = new MembershipService(metrics);
+      await ask(service);
+      later(3_000);
+      body = notMember;
+      await expect(ask(service)).rejects.toBeInstanceOf(ForbiddenException);
+      expect(hits).toBe(2);
+    });
+
+    it('기억한 동안은 user가 멈춰도 통과하고, 만료 뒤에는 503이다', async () => {
+      const service = new MembershipService(metrics);
+      await ask(service);
+      status = 500;
+      later(2_000);
+      await expect(ask(service)).resolves.toBeUndefined();
+      later(1_000);
+      await expect(ask(service)).rejects.toBeInstanceOf(
+        ServiceUnavailableException,
+      );
+    });
+
+    it('멤버 아님은 기억하지 않는다', async () => {
+      const service = new MembershipService(metrics);
+      body = notMember;
+      await expect(ask(service)).rejects.toBeInstanceOf(ForbiddenException);
+      body = member;
+      await expect(ask(service)).resolves.toBeUndefined();
+      expect(hits).toBe(2);
+    });
+
+    it('확인 실패는 기억하지 않는다', async () => {
+      const service = new MembershipService(metrics);
+      status = 500;
+      await expect(ask(service)).rejects.toBeInstanceOf(
+        ServiceUnavailableException,
+      );
+      status = 200;
+      await expect(ask(service)).resolves.toBeUndefined();
+      expect(hits).toBe(2);
+    });
+
+    it('조직이 다르면 섞이지 않는다', async () => {
+      const service = new MembershipService(metrics);
+      await ask(service);
+      body = notMember;
+      await expect(
+        service.assertMember('2', 'u1', 'token'),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+      expect(hits).toBe(2);
+    });
+
+    it('forget으로 지우면 바로 다시 묻는다(MEMBER_REMOVED)', async () => {
+      const service = new MembershipService(metrics);
+      await ask(service);
+      service.forget('1', 'u1');
+      body = notMember;
+      await expect(ask(service)).rejects.toBeInstanceOf(ForbiddenException);
+      expect(hits).toBe(2);
+    });
+
+    it('적중 · 물음 수를 지표로 낸다', async () => {
+      const service = new MembershipService(metrics);
+      await ask(service);
+      await ask(service);
+      await ask(service);
+      expect(
+        await metric('membership_cache_requests_total', { result: 'hit' }),
+      ).toBe(2);
+      expect(
+        await metric('membership_cache_requests_total', { result: 'miss' }),
+      ).toBe(1);
+    });
   });
 });
