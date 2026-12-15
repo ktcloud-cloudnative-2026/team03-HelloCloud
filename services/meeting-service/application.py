@@ -137,6 +137,7 @@ def livekit_config():
     names = ("LIVEKIT_API_URL", "LIVEKIT_PUBLIC_URL", "LIVEKIT_API_KEY", "LIVEKIT_API_SECRET")
     settings = [os.getenv(name) for name in names]
     pair = os.getenv("LIVEKIT_KEY_PAIR")
+    # LIVEKIT_KEYS가 여러 줄이면 서명에 사용할 키를 임의로 고르지 않는다.
     if pair and not any(settings[2:]) and len(pair.splitlines()) == 1:
         key, _, secret = pair.partition(":")
         settings[2:] = [key.strip(), secret.strip()]

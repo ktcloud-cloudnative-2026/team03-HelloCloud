@@ -176,3 +176,16 @@ test('회의 생성·입장·미디어 제어·종료와 전사 조회를 연결
   click('전사 보기')
   await screen.findByText('전사 내용')
 })
+
+test.each([
+  [null, '등록된 전사가 없습니다. 녹음을 끈 회의에서는 전사가 생성되지 않습니다.'],
+  ['PENDING', '저장된 전사 결과를 기다리고 있습니다.'],
+  ['RUNNING', '저장된 전사 결과를 기다리고 있습니다.'],
+  ['FAILED', '전사에 실패했습니다.'],
+])('전사 상태 %s에 맞는 안내를 표시한다', async (status, message) => {
+  apiRequest.mockResolvedValueOnce([{ id: 'm1', title: '종료된 회의', endedAt: '2026-12-15T01:00:00Z' }])
+    .mockResolvedValueOnce({ status, content: null })
+  render(<MeetingsPage orgId="1" userId="u1" />)
+  fireEvent.click(await screen.findByRole('button', { name: '전사 보기' }))
+  await screen.findByText(message)
+})
