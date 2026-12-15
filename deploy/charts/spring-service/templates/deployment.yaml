@@ -28,10 +28,25 @@ spec:
       steps:
         - setWeight: 10
         - pause: {duration: 5m}
+        {{- with .Values.canary.analysisTemplate }}
+        - analysis:
+            templates:
+              - templateName: {{ . | quote }}
+        {{- end }}
         - setWeight: 50
         - pause: {duration: 5m}
+        {{- with .Values.canary.analysisTemplate }}
+        - analysis:
+            templates:
+              - templateName: {{ . | quote }}
+        {{- end }}
         - setWeight: 100
         - pause: {duration: 5m}
+        {{- with .Values.canary.analysisTemplate }}
+        - analysis:
+            templates:
+              - templateName: {{ . | quote }}
+        {{- end }}
   {{- end }}
   selector:
     matchLabels:
