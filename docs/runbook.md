@@ -33,7 +33,7 @@
 
 | 항목 | 내용 |
 |---|---|
-| 영향 | chat · file이 요청마다 user에 소속을 확인하므로, 확인할 수 없으면 접근을 막고 503을 돌려줍니다(허용으로 넘기지 않음). 로그인 자체는 Keycloak이라 됩니다 |
+| 영향 | 각 서비스는 소속 확인 결과를 3초만 기억하므로, 그 뒤로는 확인할 수 없으면 접근을 막고 503을 돌려줍니다(허용으로 넘기지 않음). 로그인 자체는 Keycloak이라 됩니다 |
 | 확인할 명령 | `kubectl -n ideaconnection-<env> get pods`, `kubectl -n ideaconnection-<env> logs deploy/user-service --tail=100` |
 | 흔한 원인 | user 파드가 모두 Ready가 아님, MySQL(DB VM) 연결 실패, dev는 Istio 허용 정책(#217) 변경 |
 | 조치 | DB VM의 MySQL이 떠 있는지 확인(bastion 경유), user 파드 상태와 로그로 원인을 찾아 고칩니다 |
