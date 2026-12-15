@@ -354,20 +354,26 @@ k6 수신 결과까지 함께 확인해 서로 다른 파드 간 메시지 100�
 ## 4. 알림 기준
 | 조건 | 받는 사람 | 대응 문서(런북) |
 |---|---|---|
-| HTTP 5xx 에러율 5% 초과가 5분 지속 | Discord #alertmanager-관리 | [HTTP 5xx 경보 대응](runbook.md#http-5xx-에러율-경보-대응) |
+| (dev) 사용자 요청 5xx 비율이 5분 · 30분 모두 7.2% 초과, 1시간 50건 이상 (`IdeaConnectionErrorBudgetBurnCritical`, critical) | Discord #alertmanager-관리 · 앱 채팅 | [HTTP 5xx 경보 대응](runbook.md#http-5xx-에러율-경보-대응) |
+| (dev) 사용자 요청 5xx 비율이 30분 · 6시간 모두 3% 초과, 1시간 50건 이상 (`IdeaConnectionErrorBudgetBurnWarning`, warning) | Discord #alertmanager-관리 | 같음 |
+| (dev) 1시간 50건 미만일 때 사용자 요청 5xx가 10분 동안 5건 이상 (`IdeaConnectionErrorsLowTraffic`, warning) | Discord #alertmanager-관리 | 같음 |
+| (dev) 앱 Deployment의 준비된 파드가 1분 넘게 0개 (`IdeaConnectionServiceDown`, critical) | Discord #alertmanager-관리 · 앱 채팅 | 파드 이벤트 · 로그 확인, 같은 런북 |
+| (prod) HTTP 5xx 에러율 5% 초과가 5분 지속 (`IdeaConnectionHighErrorRate`, ⑧ 리허설 뒤 위 dev 경보로 바꿈) | Discord #alertmanager-관리 | [HTTP 5xx 경보 대응](runbook.md#http-5xx-에러율-경보-대응) |
 | 내부 호출(`/internal`) 5xx가 10분 동안 5건 이상 (`IdeaConnectionInternalErrors`) | Discord #alertmanager-관리 | 해당 서비스 로그 · 호출한 쪽(예약 알림, 경보 웹훅 등) 확인 |
 | dev cp 남은 메모리 500Mi 미만이 3분 지속 (`IdeaConnectionControlPlaneMemoryLow`) | Discord #alertmanager-관리 | cp에서 VS Code 원격 접속 · 빌드 중단, API 서버 메모리 확인 |
 | 기본 경보: 파드 반복 재시작(`KubePodCrashLooping`) · 파드 수 미달(`KubeDeploymentReplicasMismatch`) · 파드 15분 넘게 준비 안 됨(`KubePodNotReady`) · 지표 수집 끊김(`TargetDown`) | Discord #alertmanager-관리 | 파드 이벤트 · 로그 확인 (dev. TargetDown만 meeting · document 제외) |
 
-### HTTP 5xx 에러율 경보 (#132)
+### HTTP 5xx 에러율 경보 (#132, 지금은 prod만)
+
+dev는 12/15 에러 예산 소진 속도 경보로 바꿨습니다([8장 경보](#소진-속도-경보-s2-298)). prod는 ⑧ 리허설 뒤 바꿉니다.
 
 - 경보 이름: `IdeaConnectionHighErrorRate`
-- 대상: `ideaconnection-dev` 네임스페이스
+- 대상: `ideaconnection-prod` 네임스페이스 (11/23 dev에서 처음 만들고 시험)
 - 조건: 최근 5분간 HTTP 5xx 에러율 5% 초과
 - 지속 시간: `for: 5m`
 - 집계 단위: `namespace`, `job`
 - 제외 경로: `/metrics`, `/health/.*`
-- 경보 규칙: `deploy/manifests/monitoring/dev/ideaconnection-error-rate.yaml`
+- 경보 규칙: `deploy/manifests/monitoring/prod/ideaconnection-error-rate.yaml`
 - 알림 채널: Discord `#alertmanager-관리`
 - 알림 상태: `FIRING`, `RESOLVED`
 
@@ -376,7 +382,8 @@ k6 수신 결과까지 함께 확인해 서로 다른 파드 간 메시지 100�
 - 설정 파일: `deploy/manifests/monitoring/dev/ideaconnection-discord.yaml`
 - Alertmanager 네임스페이스: `monitoring`
 - 알림 대상 네임스페이스: `monitoring`, `ideaconnection-dev`
-- 알림 대상 경보(dev): `IdeaConnectionHighErrorRate`, `IdeaConnectionInternalErrors`, `IdeaConnectionControlPlaneMemoryLow`, `KubePodCrashLooping`,
+- 알림 대상 경보(dev): `IdeaConnectionErrorBudgetBurnCritical`, `IdeaConnectionErrorBudgetBurnWarning`, `IdeaConnectionErrorsLowTraffic`,
+  `IdeaConnectionServiceDown`, `IdeaConnectionInternalErrors`, `IdeaConnectionControlPlaneMemoryLow`, `KubePodCrashLooping`,
   `KubeDeploymentReplicasMismatch`, `KubePodNotReady`, `TargetDown`. meeting · document는 지표 주소가 없어 TargetDown이
   계속 울려서, 지표가 생길 때까지 그 두 서비스의 TargetDown만 뺀다(#327)
 - 메시지에는 `summary`와 함께 대상 이름이 든 `description`을 보낸다
@@ -396,7 +403,7 @@ Discord 웹후크 URL은 Git에 저장하지 않는다.
 ### Alertmanager → 앱 채팅 (dev, US-19)
 
 - 설정 파일: `deploy/manifests/monitoring/dev/ideaconnection-chat.yaml`
-- 같은 경보를 Discord와 함께 notification-service로 보내고, notification이 장애 채널에 남긴다
+- critical 경보(`IdeaConnectionErrorBudgetBurnCritical`, `IdeaConnectionServiceDown`)를 Discord와 함께 notification-service로 보내고, notification이 장애 채널에 남긴다
 - notification-service 자신의 경보는 보내지 않고 Discord로만 받는다. notification이 고장 나면 전달 실패가 다시 경보가 되어 되풀이되기 때문이다(#339)
 - 첫 전달은 1초 안에 보낸다(US-19 "5초 안에 도착"). 같은 묶음을 다시 보내는 간격은 1분으로 둬서, 고리가 생겨도 3초마다 쏟아지지 않게 한다
 
@@ -896,6 +903,35 @@ avg_over_time(redis_up{job="db-vm-redis"}[1d])
   보이고(응답 예산은 0.5초 구간이 있는 서비스만), 소진 속도는 기록 규칙을 써서 지금은 dev만 보입니다. 요청이 없으면 0%가 아니라 "요청 없음"으로 보입니다.
 - dev 예산은 일부러 넣는 장애 시험(#322) · 부하 테스트 때문에 자주 0% 아래로 내려갑니다(12/14 기준 file −400%, chat −4,710%).
   dev 패널은 경보가 제대로 도는지 보는 용도이고, 실제 서비스 품질은 prod 패널로 봅니다.
+
+### 소진 속도 경보 (S2, #298)
+
+가용성 예산(7일, 5xx 0.5%)을 쓰는 빠르기로 경보를 겁니다(OB-03). 규칙은 `deploy/manifests/monitoring/dev/ideaconnection-error-rate.yaml`, dev 먼저입니다.
+
+| 경보 | 조건 | 등급 | 완전 장애 때 탐지 |
+|---|---|---|---|
+| `IdeaConnectionErrorBudgetBurnCritical` | 5분 · 30분 창 모두 14.4배(5xx 7.2%) 초과, 1시간 50건 이상 | critical | 약 3~3.5분 |
+| `IdeaConnectionErrorBudgetBurnWarning` | 30분 · 6시간 창 모두 6배(5xx 3%) 초과, 1시간 50건 이상 | warning | 일부 실패용 |
+| `IdeaConnectionErrorsLowTraffic` | 1시간 50건 미만일 때 10분 동안 5xx 5건 이상 | warning | 요청 적을 때 보충 |
+| `IdeaConnectionServiceDown` | 앱 Deployment(replicas > 0)의 준비된 파드가 1분 넘게 0개 | critical | 약 2분 |
+
+- **critical 긴 창을 30분으로 줄였습니다.** SRE 책의 1시간 창은 30일 예산 기준입니다. 우리는 7일 예산이고 MTTD 5분(OB-05)이 목표라,
+  1시간 창으로는 완전 장애 때 7.2%에 닿는 데만 약 4.3분이 걸려 수집 · 평가 · `for`를 더하면 약 6분입니다. 30분 창은 약 2.2분이고,
+  `for` 없이 수집 30초 · 평가 30초 · Discord 대기 10초를 더해 약 3~3.5분입니다. 울릴 때 7일 예산의 약 4%를 쓴 상태라 지나치지 않습니다.
+  1~2분 순간 튐은 30분 창에서 7.2%가 안 돼 울리지 않고, 3분쯤 이어지는 완전 장애부터 울립니다(12/15, #298).
+- **파드가 모두 내려가면** 앱이 5xx를 남기지 못해 비율 경보가 울리지 않습니다. 그래서 준비된 파드 수로 따로 봅니다.
+  앱 네임스페이스로 한정했고, 배포할 때마다 0개가 되는 방식(Recreate)인 livekit(dev) · keycloak(prod)은 같은 네임스페이스에 있어
+  이름으로 뺐습니다. 12/15 dev 대상은 web · user · file · chat · board · calendar · notification · meeting · document입니다.
+- **파드 1개를 지우는 장애 주입(RS-06)**: dev는 chat 말고는 파드가 1개라 지우면 잠깐 0개가 됩니다. 새 파드가 1분 안에 Ready가 되면
+  경보가 울리지 않는 것이 정상이고, 장애 기록에는 "1분 안에 자동 복구"로 적습니다. 1분을 넘겨 0개면 `IdeaConnectionServiceDown`이
+  울리고, 그때부터 MTTD를 잽니다.
+- **남는 한계**: 파드가 내려간 동안 들어온 요청은 envoy-gateway가 503으로 돌려보내는데, 이 503은 앱 지표에 없어 에러 예산에 잡히지
+  않습니다. 파드는 Ready인데 응답 없이 멈춰 gateway에서 시간 초과(504)가 나는 경우도 같아서, 소진 속도 경보도
+  `IdeaConnectionServiceDown`도 울리지 않습니다. gateway 지표를 SLI에 보탤지는 S3에서 합성 감시(주기적으로 대신 요청해 보는 감시)와 함께 봅니다. 요청이 아주 적은 prod에서
+  앱은 살아 있고 5xx만 몇 건 나면 건수 경보(5건)에도 못 미칠 수 있습니다.
+- 소진 속도 경보는 1시간 50건 조건이 있어 dev 시험 · ⑧ 리허설 때는 k6로 배경 요청을 같이 흘립니다.
+- critical 두 개는 앱 채팅(US-19)에도 보냅니다. notification-service 자신의 경보는 보내지 않습니다(#339). 앱 채팅은 notification → chat
+  순서로 전달되니 chat-service 자신의 다운도 Discord로만 받습니다.
 
 ### 지표가 없는 구간과 실제 장애 구분
 

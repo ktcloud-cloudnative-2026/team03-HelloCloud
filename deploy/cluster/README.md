@@ -929,7 +929,7 @@ Secret은 클러스터에 별도로 생성하며 GitOps 배포 대상에
 
 ## Alertmanager 앱 채팅 웹훅 (dev)
 
-dev의 `IdeaConnectionHighErrorRate` 경보는 앱의 지정 채팅 채널에도 전송합니다.
+dev의 critical 경보(`IdeaConnectionErrorBudgetBurnCritical`, `IdeaConnectionServiceDown`)는 앱의 지정 채팅 채널에도 전송합니다.
 `monitoring/ideaconnection-chat-webhook` Secret의 `token`은
 `ideaconnection-dev/notification-service-env`의 `NOTIFICATION_ALERT_TOKEN`과 일치해야
 합니다. 머지 전에 dev의 기존 Secret 관리 절차로 두 값을 넣습니다.
@@ -939,7 +939,7 @@ dev의 `IdeaConnectionHighErrorRate` 경보는 앱의 지정 채팅 채널에도
 - `notification-service-env`와 `chat-service-env`의 `CHAT_ALERT_TOKEN`에 같은 값을
   설정합니다. Alertmanager 웹훅 토큰은 별도 값으로 관리합니다.
 - 머지 후 Alertmanager가 새 구성을 읽었는지 확인하고, dev에서
-  `IdeaConnectionHighErrorRate` 테스트 경보가 지정 채널에 5초 안에 한 번 표시되는지
+  `IdeaConnectionErrorBudgetBurnCritical` 테스트 경보가 지정 채널에 5초 안에 한 번 표시되는지
   확인합니다.
 
 Alertmanager 라우트의 첫 그룹 대기 시간은 1초입니다. Secret의 실제 값은 Git에
