@@ -54,11 +54,12 @@ class MembershipClientTest {
     assertThat(requestId.get()).isEqualTo("trace");
   }
 
+  /** 3초 기억(RS-04). 만료 뒤 403은 common의 OrganizationMembershipClientTest가 확인한다. */
   @Test
-  void removedMemberIsRejectedOnNextRequest() {
+  void removedMemberIsRememberedUntilCacheExpires() {
     client.requireMember(1L, "u1", "Bearer token", null);
     body = "{\"member\":false}";
-    assertCode("FORBIDDEN");
+    assertThat(client.requireMember(1L, "u1", "Bearer token", null)).isEqualTo("OWNER");
   }
 
   @Test

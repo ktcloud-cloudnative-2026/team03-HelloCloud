@@ -193,6 +193,9 @@ export class ChatGateway
       return;
     }
 
+    // 연결이 없어도 HTTP 요청이 기억된 소속으로 통과하지 않게 먼저 지운다
+    this.membershipService.forget(event.orgId, event.userId);
+
     for (const client of this.clients) {
       if (client.userId !== event.userId) continue;
 
