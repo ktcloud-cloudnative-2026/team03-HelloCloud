@@ -7,6 +7,7 @@ resources:
   - ideaconnection-chat.yaml
   - ideaconnection-discord.yaml
   - ideaconnection-error-rate.yaml
+  - ideaconnection-slo.yaml
   - ../dashboards
 configMapGenerator:
   - name: grafana-dashboard-hellocloud-loadtest
