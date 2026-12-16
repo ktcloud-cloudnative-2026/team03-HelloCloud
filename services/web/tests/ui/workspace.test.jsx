@@ -87,7 +87,7 @@ test('협업 메뉴를 열고 칸반 원본 메시지로 돌아가 카드를 생
     menu(page)
     await screen.findByRole('heading', { name: page, exact: true })
   }
-  expect(screen.queryByRole('button', { name: '회의' })).toBeNull()
+  expect(screen.queryByRole('button', { name: '화상회의' })).toBeNull()
   menu('업무 관리')
   fireEvent.click(await screen.findByRole('button', { name: '원본 메시지 보기' }))
   await screen.findByText('원본 메시지')
@@ -99,4 +99,32 @@ test('협업 메뉴를 열고 칸반 원본 메시지로 돌아가 카드를 생
   click('카드 만들기')
   await screen.findByRole('button', { name: '보드에 추가됨' })
   expect(apiRequest).toHaveBeenCalledWith('/api/chat/messages/m1/card', { method: 'POST' })
+})
+
+test('보안 컨텍스트에서 회의 메뉴를 켜면 선택한 조직의 회의를 연다', async () => {
+  vi.stubGlobal('isSecureContext', true)
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => true }))
+  await openWorkspace()
+  await screen.findByRole('button', { name: '화상회의' })
+  menu('화상회의')
+  await screen.findByRole('heading', { name: '회의' })
+  expect(apiRequest).toHaveBeenCalledWith('/api/meetings?orgId=1')
+})
+
+test.each([false, 'true', null])('회의 설정이 %j이면 회의 메뉴를 숨긴다', async (value) => {
+  vi.stubGlobal('isSecureContext', true)
+  const read = vi.fn().mockResolvedValue(value)
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: read }))
+  await openWorkspace()
+  await waitFor(() => expect(read).toHaveBeenCalled())
+  expect(screen.queryByRole('button', { name: '화상회의' })).toBeNull()
+})
+
+test('보안 컨텍스트가 아니면 화상회의 설정을 요청하지 않는다', async () => {
+  vi.stubGlobal('isSecureContext', false)
+  const fetchConfig = vi.fn()
+  vi.stubGlobal('fetch', fetchConfig)
+  await openWorkspace()
+  expect(fetchConfig).not.toHaveBeenCalled()
+  expect(screen.queryByRole('button', { name: '화상회의' })).toBeNull()
 })

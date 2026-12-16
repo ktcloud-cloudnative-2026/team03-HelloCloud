@@ -81,4 +81,4 @@
 | 항목 | 내용 | 이슈 |
 |---|---|---|
 | 서비스 메시 prod 도입 | 방식은 Istio 사이드카로 정함([결정 기록](../adr/0002-service-mesh.md)). 메시를 켜고 끈 비교(SC-05)를 보고 12/29 점검에서 prod에 넣을지 정함 | #288 |
-| LiveKit 연결 경로 | prod는 공인 IP 없이 Cloudflare를 거치므로 화상 회의의 UDP가 들어오지 않음. TURN(TCP/TLS) 또는 LiveKit Cloud 무료 한도를 시험 | #290 |
+| LiveKit 연결 경로 | 웹과 WSS는 기존 Cloudflare 터널을 사용합니다. 미디어는 공인 IPv4에서 운영 워커로 UDP 7882와 TCP 7881을 전달합니다. | #290 |
