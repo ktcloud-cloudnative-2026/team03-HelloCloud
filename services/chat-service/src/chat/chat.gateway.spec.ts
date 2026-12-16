@@ -5,7 +5,7 @@ import { AuthService } from '../auth/auth.service';
 import { MembershipService } from '../membership/membership.service';
 import { RedisService } from '../redis/redis.service';
 import { MetricsService } from '../metrics/metrics.service';
-import { ChatGateway } from './chat.gateway';
+import { ChatGateway, RECOVERY_DELAY_MS, RECOVERY_SPREAD_MS } from './chat.gateway';
 import { ChatService } from './chat.service';
 
 class FakeSocket extends EventEmitter {
@@ -291,6 +291,61 @@ describe('ChatGateway', () => {
 
       expect(() => gateway.relayChatEvent(raw)).not.toThrow();
       expect(socket.sent).toEqual([]);
+    });
+  });
+
+  describe('Redis 복구 뒤 다시 연결시키기', () => {
+    beforeEach(() => jest.useFakeTimers());
+    afterEach(() => {
+      jest.useRealTimers();
+      jest.restoreAllMocks();
+    });
+
+    const connect = () => {
+      const client = new FakeSocket();
+      gateway.handleConnection(client as never);
+      return client;
+    };
+
+    it('다른 파드도 돌아올 시간을 두고, 시각을 흩어 1012로 닫는다', () => {
+      const early = socket;
+      const late = connect();
+      jest.spyOn(Math, 'random').mockReturnValueOnce(0).mockReturnValueOnce(0.5);
+
+      gateway.reconnectClients();
+
+      jest.advanceTimersByTime(RECOVERY_DELAY_MS - 1);
+      expect(early.closedWith).toBeUndefined();
+      jest.advanceTimersByTime(1);
+      expect(early.closedWith).toEqual({ code: 1012, reason: 'Realtime recovered' });
+      expect(late.closedWith).toBeUndefined();
+      jest.advanceTimersByTime(RECOVERY_SPREAD_MS / 2);
+      expect(late.closedWith?.code).toBe(1012);
+    });
+
+    it('닫기 전에 Redis가 다시 끊겼다 돌아오면 마지막 복구부터 다시 기다린다', () => {
+      const client = connect();
+      jest.spyOn(Math, 'random').mockReturnValue(0);
+
+      gateway.reconnectClients();
+      jest.advanceTimersByTime(RECOVERY_DELAY_MS - 1);
+      gateway.reconnectClients();
+      jest.advanceTimersByTime(RECOVERY_DELAY_MS - 1);
+      expect(client.closedWith).toBeUndefined();
+      jest.advanceTimersByTime(1);
+      expect(client.closedWith?.code).toBe(1012);
+    });
+
+    it('먼저 끊긴 연결은 다시 닫지 않고, 복구 뒤 새로 들어온 연결은 두어 둔다', () => {
+      const gone = connect();
+      gateway.reconnectClients();
+      gone.close(1000, 'bye');
+      const fresh = connect();
+
+      jest.advanceTimersByTime(RECOVERY_DELAY_MS + RECOVERY_SPREAD_MS);
+      expect(gone.closedWith).toEqual({ code: 1000, reason: 'bye' });
+      // 인증하지 않아 10초 뒤 닫히는 것과 구분한다
+      expect(fresh.closedWith?.code).not.toBe(1012);
     });
   });
 });

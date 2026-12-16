@@ -14,7 +14,7 @@ import { chatSocketUrl, createChatConnection } from './chat/chatConnection'
 import AttachPicker from './chat/AttachPicker'
 import DecisionLog from './chat/DecisionLog'
 import MessageItem from './chat/MessageItem'
-import { fetchAfter, lastSeq, mergeMessages, unknownSenders } from './chat/messages'
+import { fetchAfter, lastSeq, mergeMessages, resumeSeq, unknownSenders } from './chat/messages'
 import { browserStorage, markSeen } from './dashboard/unread'
 import './ChatPage.css'
 
@@ -118,10 +118,10 @@ function ChatPage({ organization, initialSource }) {
       url: chatSocketUrl(),
       getToken: getAccessToken,
       onStatus: setStatus,
-      // 처음 구독할 때와 다시 연결해 구독할 때 모두, 마지막 seq 이후를 받아 빈 곳을 채운다
+      // 처음 구독할 때와 다시 연결해 구독할 때 모두, 빠진 번호부터 받아 빈 곳을 채운다
       onSubscribed: (channelId) => {
         if (channelId !== activeIdRef.current) return
-        fetchAfter(getMessages, channelId, lastSeq(messagesRef.current))
+        fetchAfter(getMessages, channelId, resumeSeq(messagesRef.current))
           .then((missed) => {
             if (channelId === activeIdRef.current) applyMessages(missed)
           })
