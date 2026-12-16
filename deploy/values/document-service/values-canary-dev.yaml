@@ -1,0 +1,9 @@
+serviceAccount:
+  create: false
+
+canary:
+  enabled: true
+  serviceAccountName: document-service
+  hostname: ds04-document.hellocloud.test
+  pathPrefix: /api/documents
+  analysisTemplate: ""
