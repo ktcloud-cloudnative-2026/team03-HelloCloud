@@ -58,7 +58,7 @@
 | 배포 규칙 | Kyverno | 규칙을 어긴 배포를 클러스터가 거부 | 규칙을 YAML로 써서 배우기 쉬움 | 주연후 |
 | 배포 | Argo Rollouts | 카나리 배포, 지표를 보고 자동 롤백 | Argo CD와 같은 계열, 지표 판정 기능 제공 | 주연후 |
 | 네트워크 | NetworkPolicy | 파드 사이 · 외부 통신을 허용 목록으로 제한. 허용 목록은 [서비스 관계도](api/README.md#서비스-관계도-networkpolicy-기준) | 메시와 별개로 한 단계 아래에서 막음. 망 분리(VLAN)는 우리 규모에 과해 하지 않고 이것으로 대신함(12/11 회의). dev · prod CNI가 Calico라 교체 없이 지원, dev 시험 정책으로 차단 확인(12/08, #292) | 박건률 |
-| 서비스 메시 | Istio Ambient 실측 중 (사이드카는 기준선) | 서비스 사이 암호화 · 허용 정책 | 사이드카 비용(p95 94 → 256ms)이 커서 가벼운 방식과 비교. Linkerd(오픈소스 stable 배포 중단)와 Cilium(CNI 교체 필요)은 서류 검토로 제외하고 Ambient만 dev에서 실측(#288). 재시도 · 차단기는 코드, 카나리 트래픽은 Envoy Gateway에서 나누는 안 | 박건률 |
+| 서비스 메시 | Istio 사이드카 방식 (dev, 제안) | 서비스 사이 암호화 · 허용 정책 | dev에 이미 있고 경로 기준 허용 정책을 그대로 쓸 수 있음. Ambient는 정책을 옮겨 다시 검증해야 하고, Linkerd는 오픈소스 안정 버전 배포가 끊겨 고르지 않음. prod는 12/29 점검에서 정함([결정 기록](../adr/0002-service-mesh.md), #288). 재시도 · 차단기는 코드, 카나리 트래픽은 Envoy Gateway에서 나눔 | 박건률 |
 | 확장 | HPA, KEDA(후보) | CPU · 요청 수 기준 확장, 작업 대기열 길이 기준 확장 | 음성 변환 처리기는 CPU보다 대기열이 기준 | 정호윤 |
 
 ## 5. 정한 버전
@@ -80,5 +80,5 @@
 
 | 항목 | 내용 | 이슈 |
 |---|---|---|
-| 서비스 메시 선정 | Istio Ambient를 메시 없음 · ztunnel만 · ztunnel + waypoint 세 구성으로 재서 사이드카 결과와 비교하고, prod 도입 기준을 결정 기록(ADR)에 남김. Ambient면 NetworkPolicy에서 15008 포트(HBONE)를 열어야 함 | #288 |
+| 서비스 메시 prod 도입 | 방식은 Istio 사이드카로 제안([결정 기록](../adr/0002-service-mesh.md)). 메시를 켜고 끈 비교(SC-05)를 보고 12/29 점검에서 prod에 넣을지 정함 | #288 |
 | LiveKit 연결 경로 | prod는 공인 IP 없이 Cloudflare를 거치므로 화상 회의의 UDP가 들어오지 않음. TURN(TCP/TLS) 또는 LiveKit Cloud 무료 한도를 시험 | #290 |
