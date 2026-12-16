@@ -215,7 +215,9 @@ UDP 7882와 TCP 7881을 각각 `t4-prod-w1`의 같은 포트로 전달해야 합
    )
    ```
 
-3. 승인 후 main의 `deploy/`에서 아래 순서로 등록합니다. 두 HTTPRoute는
+3. 머지 후 CI가 발행한 meeting-service 이미지로 운영 태그를 승격합니다.
+   Keycloak 공개키 요청의 User-Agent 수정이 포함된 이미지인지 확인한 뒤 앱을 등록합니다.
+   승인 후 main의 `deploy/`에서 아래 순서로 등록합니다. 두 HTTPRoute는
    `livekit-prod` 앱이 관리합니다. `gateway-prod`에는 중복 등록하지 않습니다.
 
    ```bash
@@ -228,10 +230,11 @@ UDP 7882와 TCP 7881을 각각 `t4-prod-w1`의 같은 포트로 전달해야 합
    kubectl -n ideaconnection-prod get httproute livekit-route meeting-service-route -o yaml
    ```
 
-4. 두 경로의 Accepted 및 ResolvedRefs, 미인증 회의 API의 401, 실제 입장권 발급과
+4. 등록 직후 운영 첫 화면과 Keycloak 로그인 화면을 확인합니다. 두 경로의 Accepted 및 ResolvedRefs, 미인증 회의 API의 401, 정상 로그인 토큰으로 회의 목록 API의 200, 실제 입장권 발급과
    외부 두 단말의 양방향 통화를 확인합니다. 메뉴 노출 전에는 승인된 시험용 웹에서 검증합니다.
    선택된 ICE 후보와 실제 송수신량을 확인하고 TCP와 UDP 결과를 구분합니다.
-5. 메뉴 변경이 포함된 웹 이미지를 dev에서 검증한 뒤 운영 태그를 승격하고
+5. 기본 dev HTTP에서는 메뉴를 숨깁니다. 메뉴 동작은 로컬 UI 테스트와 보안 컨텍스트의 시험용 웹에서 검증합니다.
+   조직에서 제거된 참가자의 강제 퇴장 검증을 마치고 웹 이미지의 운영 태그를 승격한 뒤
    `values/web/values-prod.yaml`에서 `meetingMenuEnabled: true`로 켭니다.
    HTTPS에서 `/features/meetings.json`이 JSON 불리언 `true`일 때만 메뉴가 보입니다.
    이 플래그는 UI만 제어합니다. 운영 경로를 회수할 때는 HTTPRoute도 별도로 정리합니다.
