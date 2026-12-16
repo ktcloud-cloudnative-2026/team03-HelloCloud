@@ -144,6 +144,7 @@ k6 스크립트 하나로 두 가지를 잽니다. 파일은 [deploy/loadtest/ac
 | 11/25 | 권한 회수 (최대, 3회차) | 57ms | 57ms | 57ms | 1ms | ✅ 기준 5초 안, 다시 열림 없음 |
 | 11/25 | 조직 간 차단 (403 · 404 아닌 것) | 0건 | 0건 | 0건 | - | ✅ 양방향 18건 모두 403 |
 | 11/25 | 권한 회수, keepalive 뒤 (최대, 3회차) | 43ms | 43ms | 43ms | 1ms | ✅ 기준 5초 안, 다시 열림 없음 |
+| 12/15 | 권한 회수, 소속 확인 3초 캐시 뒤 (최대, 3회차) | 26ms | 3,083ms | 26ms | 1ms | ✅ 기준 5초 안, 다시 열림 없음 ([RS-04 결과](advanced/resilience.md#rs-04-소속-확인-캐시-결과-1215-dev)) |
 
 11/25 조건: user · file `6b6356a`, chat `37db219`(허용 클라이언트에 k6-loadtest, #219), 세 서비스 모두 Istio 사이드카와 user 내부 API 접근 정책(#217).
 세 서비스 모두 제거 응답 뒤 첫 확인(0.5초 간격)에서 바로 403이었습니다. 첫 측정은 chat의 Redis 연결이 1시간 넘게 조용하면
@@ -153,6 +154,48 @@ keepalive 뒤 조건: chat `d48ca96`(Redis Publisher · Subscriber 30초 PING, #
 약 1시간 3분 뒤(17:37)에 쟀고, 그때까지 두 파드 모두 Redis 끊김 로그가 없었습니다(keepalive 전에는 정확히 1시간에 끊김).
 3회차 17 ~ 43ms(평균 약 30ms)로 첫 확인에서 바로 403이었습니다. 남는 한계: Redis 재시작 · 네트워크 장애로 끊긴 몇 초 사이의
 멤버 제거 알림은 Pub/Sub이라 여전히 사라집니다. 새 요청은 소속 확인으로 막히고, 이미 열린 WebSocket만 해당합니다.
+
+### 요청 한도 측정 (dev, #351)
+
+사용자별 요청 한도(RS-05, 사용자당 1분 300건)를 확인합니다. 파일은 [deploy/loadtest/ratelimit/](../deploy/loadtest/ratelimit/)에 있고,
+권한 측정과 같은 계정 Secret 셋으로 네 사용자를 동시에 3분 보냅니다. 조직 소속과 무관한 user 조회만 부릅니다.
+
+| 사용자 | 계정 | 보내는 양 | 통과 기준 |
+|---|---|---|---|
+| 몰아 보내는 사용자 | `k6-access-member-credentials` | 초당 약 9건, `/api/users/me` · `/api/orgs` 번갈아(경로마다 따로 세지 않는지) | 1분 창마다 200이 300건 이하(시계 차이 5건 허용), 429마다 `Retry-After`와 `RATE_LIMITED` |
+| 정상 사용자 | `k6-access-owner-credentials` | 2초마다 1건(화면 하나) | 429 0건 |
+| 위조 요청 | 토큰 없음, 정상 사용자의 ID 헤더 | 초당 약 9건 | 모두 401(서비스), 429 0건. 정상 사용자 429도 0건이어야 헤더를 지운 것 |
+| 기준 부하 계정 | `k6-loadtest-credentials` | 초당 약 9건 | 429 0건(한도 제외) |
+
+- 실행 · 정리는 6장의 부하 테스트와 같고 폴더만 `deploy/loadtest/ratelimit/`, Job 이름은 `k6-rate-limit`입니다.
+  cp의 `kubectl logs -f`가 끊기면 `kubectl -n loadtest wait --for=condition=complete --timeout=6m job/k6-rate-limit` 뒤 `logs`로 봅니다
+- 같은 1분 창 안에서 다시 돌리면 앞 실행의 횟수가 남아 있으니, 끝나고 1분 넘게 기다린 뒤 다시 돌립니다
+- `run.env`의 `ABUSE=0`은 몰아 보내는 사용자와 위조 요청을 뺀 대조군입니다. 정상 사용자의 p95(`http_req_duration{scenario:normal}`)를 `ABUSE=1`과 비교합니다
+- 한도 횟수는 user · chat과 같은 DB VM Redis에 있습니다. Redis를 멈추는 장애 주입(RS-06) 중에는 한도도 꺼지므로 결과를 읽을 때 감안합니다
+
+#### 결과 (12/15, dev)
+
+한도 정책 `29eb87f`(#380), 08:19 ~ 08:22 UTC, 3분 1회, k6 `grafana/k6:2.4.0`. 기준을 모두 통과했습니다.
+
+| 사용자 | 429 | 확인한 것 |
+|---|---:|---|
+| 몰아 보내는 사용자 | 545건 | 1분 창별 200이 275 · 300 · 300 · 289건(한도 300). 429 545건 모두 `Retry-After`와 `RATE_LIMITED` |
+| 정상 사용자 | 0건 | - |
+| 위조 요청 | 0건 | 1,747건 모두 401. 정상 사용자의 한도를 깎지 못함 |
+| 기준 부하 계정 | 0건 | 한도 제외가 동작 |
+
+- **합쳐서 셉니다.** 두 경로를 번갈아 불렀는데도 합친 200이 창마다 300건을 넘지 않았습니다
+- k6의 실패율 43.69%(2,292건)는 일부러 낸 429 545건과 401 1,747건입니다
+- 브라우저(12/15): 웹 채팅 · 파일 화면을 20여 초 쓰는 동안 `/api/` 요청에 401 · 429 없음, 채팅 WebSocket 연결됨, Keycloak 관리 콘솔(`/admin`) 로그인됨
+- **정상 사용자의 응답 시간도 그대로입니다.** 같은 날 08:38 UTC까지 대조군과 이어서 한 번씩 더 쟀습니다. 정상 사용자는 2초에 1건이라 표본이 회차마다 약 90건이고, 0.17ms 차이는 의미를 둘 크기가 아닙니다
+
+| 조건 | 정상 사용자 p95 | 정상 사용자 429 | 몰아 보내는 사용자 |
+|---|---:|---:|---|
+| 몰아 보내는 사용자 없음 (`ABUSE=0`) | 7.7ms | 0건 | - |
+| 있음 (`ABUSE=1`) | 7.87ms | 0건 | 창별 200 300 · 300 · 300 · 248건, 429 566건 |
+
+- **웹 안내(12/15):** 브라우저 계정으로 300건을 채운 뒤 채팅 메시지를 보내자 "보내지 못했어요: 요청이 너무 많습니다. 1분 뒤 다시 시도해 주세요."가 보였고, 쓰던 글은 입력칸에 남았습니다. 대시보드의 15초 자동 조회는 429를 받으면 안내 없이 그 카드만 `–`로 두고 다음 조회에서 회복합니다(코드로 확인)
+- **아직 확인하지 않은 것:** 회의 입장. dev 웹에 회의 메뉴가 없어, 화면이 올라오면 `/rtc`가 401 없이 연결되는지 봅니다
 
 ### 채팅 실시간 전달 측정 (dev, #240)
 
@@ -358,6 +401,8 @@ k6 수신 결과까지 함께 확인해 서로 다른 파드 간 메시지 100�
 | (dev) 사용자 요청 5xx 비율이 30분 · 6시간 모두 3% 초과, 1시간 50건 이상 (`IdeaConnectionErrorBudgetBurnWarning`, warning) | Discord #alertmanager-관리 | 같음 |
 | (dev) 1시간 50건 미만일 때 사용자 요청 5xx가 10분 동안 5건 이상 (`IdeaConnectionErrorsLowTraffic`, warning) | Discord #alertmanager-관리 | 같음 |
 | (dev) 앱 Deployment의 준비된 파드가 1분 넘게 0개 (`IdeaConnectionServiceDown`, critical) | Discord #alertmanager-관리 · 앱 채팅 | 파드 이벤트 · 로그 확인, 같은 런북 |
+| (dev) 사용자 요청 중 500ms 넘은 비율이 5분 · 30분 모두 30% 초과, 1시간 50건 이상 (`IdeaConnectionLatencyBudgetBurnFast`, warning) | Discord #alertmanager-관리 | 느린 경로 · DB · 호출 대상 지연 확인 |
+| (dev) 사용자 요청 중 500ms 넘은 비율이 30분 · 6시간 모두 15% 초과, 1시간 50건 이상 (`IdeaConnectionLatencyBudgetBurnSlow`, warning) | Discord #alertmanager-관리 | 같음 |
 | (prod) HTTP 5xx 에러율 5% 초과가 5분 지속 (`IdeaConnectionHighErrorRate`, ⑧ 리허설 뒤 위 dev 경보로 바꿈) | Discord #alertmanager-관리 | [HTTP 5xx 경보 대응](runbook.md#http-5xx-에러율-경보-대응) |
 | 내부 호출(`/internal`) 5xx가 10분 동안 5건 이상 (`IdeaConnectionInternalErrors`) | Discord #alertmanager-관리 | 해당 서비스 로그 · 호출한 쪽(예약 알림, 경보 웹훅 등) 확인 |
 | dev cp 남은 메모리 500Mi 미만이 3분 지속 (`IdeaConnectionControlPlaneMemoryLow`) | Discord #alertmanager-관리 | cp에서 VS Code 원격 접속 · 빌드 중단, API 서버 메모리 확인 |
@@ -708,7 +753,11 @@ user-service HPA는 최소 1개 · 최대 2개, CPU 목표 사용률 70%로
 상세 측정 환경 · 회차별 결과 · CPU 사용률 · 파드 배치 비교 및 측정 한계는
 [SC-01 기준 성능 측정 결과 13장](advanced/sc01-baseline-results.md#13-vm-증설-이후-기준-성능-재측정-2026-12-14)을 참고합니다.
 
-이후 SC-02에서는 200 VU 부하 조건에서 HPA 자동 확장 여부를 검증하고,
+SC-02에서는 멤버십 캐시 적용 이후 재조정된 300 VU
+부하 조건에서 HPA 자동 확장 및 축소를 3회 검증했습니다.
+
+상세 결과는 [SC-02 HPA 자동 확장 검증 결과](advanced/sc02-hpa-test-results.md)를 참고합니다.
+
 SC-03에서는 동일한 부하 조건으로 CPU 목표 사용률 70%와 60%를 비교합니다.
 
 ## 7. S5 prod 장애 검증 결과 (#241)
@@ -914,6 +963,8 @@ avg_over_time(redis_up{job="db-vm-redis"}[1d])
 | `IdeaConnectionErrorBudgetBurnWarning` | 30분 · 6시간 창 모두 6배(5xx 3%) 초과, 1시간 50건 이상 | warning | 일부 실패용 |
 | `IdeaConnectionErrorsLowTraffic` | 1시간 50건 미만일 때 10분 동안 5xx 5건 이상 | warning | 요청 적을 때 보충 |
 | `IdeaConnectionServiceDown` | 앱 Deployment(replicas > 0)의 준비된 파드가 1분 넘게 0개 | critical | 약 2분 |
+| `IdeaConnectionLatencyBudgetBurnFast` | 500ms 넘는 비율이 5분 · 30분 창 모두 6배(30%) 초과, 1시간 50건 이상 | warning | 전부 느려지면 약 9분, 절반이면 약 18분 |
+| `IdeaConnectionLatencyBudgetBurnSlow` | 500ms 넘는 비율이 30분 · 6시간 창 모두 3배(15%) 초과, 1시간 50건 이상 | warning | 조금씩 오래 느린 경우용 |
 
 - **critical 긴 창을 30분으로 줄였습니다.** SRE 책의 1시간 창은 30일 예산 기준입니다. 우리는 7일 예산이고 MTTD 5분(OB-05)이 목표라,
   1시간 창으로는 완전 장애 때 7.2%에 닿는 데만 약 4.3분이 걸려 수집 · 평가 · `for`를 더하면 약 6분입니다. 30분 창은 약 2.2분이고,
@@ -929,6 +980,13 @@ avg_over_time(redis_up{job="db-vm-redis"}[1d])
   않습니다. 파드는 Ready인데 응답 없이 멈춰 gateway에서 시간 초과(504)가 나는 경우도 같아서, 소진 속도 경보도
   `IdeaConnectionServiceDown`도 울리지 않습니다. gateway 지표를 SLI에 보탤지는 S3에서 합성 감시(주기적으로 대신 요청해 보는 감시)와 함께 봅니다. 요청이 아주 적은 prod에서
   앱은 살아 있고 5xx만 몇 건 나면 건수 경보(5건)에도 못 미칠 수 있습니다.
+- **응답 500ms 경보는 배수를 낮추고 warning만 둡니다(⑤).** 응답 예산은 5%라 소진 속도는 아무리 빨라도 20배(전부 느림)가 한계입니다.
+  SRE 책의 14.4배는 예산이 1% 이하라 한계가 100배 이상일 때의 숫자라, 그대로 쓰면 72%가 되어 "전부 느려짐"만 잡고 절반 느려짐은
+  `Slow`가 울리기까지 약 3.6시간 걸립니다(#373 리뷰). 그래서 6배(30%) · 3배(15%)로 낮췄습니다. 그래도 전부 느려졌을 때 약 9분이라
+  MTTD 5분 대상이 될 수 없습니다. 다른 서비스를 부르는 쪽에 시간 초과가 걸려 있으면 느려질 때 5xx가 나서 가용성 critical이 먼저
+  울립니다(RS-06 user 2초 지연 때 file의 1초 시간 초과로 5xx, #322). 사용자 요청이 그냥 느리기만 하면 5xx가 나지 않으니, 그런
+  품질 저하는 warning으로 받습니다. 요청이 적을 때의 건수 경보는
+  두지 않습니다(몇 건으로 비율이 크게 흔들림). prod는 #331대로 당분간 대시보드로 봅니다.
 - 소진 속도 경보는 1시간 50건 조건이 있어 dev 시험 · ⑧ 리허설 때는 k6로 배경 요청을 같이 흘립니다.
 - critical 두 개는 앱 채팅(US-19)에도 보냅니다. notification-service 자신의 경보는 보내지 않습니다(#339). 앱 채팅은 notification → chat
   순서로 전달되니 chat-service 자신의 다운도 Discord로만 받습니다.

@@ -10,6 +10,7 @@ import io.github.resilience4j.micrometer.tagged.TaggedRetryMetrics;
 import io.github.resilience4j.retry.Retry;
 import io.github.resilience4j.retry.RetryConfig;
 import io.github.resilience4j.retry.RetryRegistry;
+import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.net.ConnectException;
 import java.net.URI;
@@ -19,6 +20,8 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.LongSupplier;
 import org.springframework.http.HttpStatus;
 import tools.jackson.databind.ObjectMapper;
 
@@ -26,6 +29,9 @@ import tools.jackson.databind.ObjectMapper;
  * user-service에 조직 소속을 묻는다. 기준은 docs/advanced/resilience.md 3 · 4절(A).
  *
  * <p>차단기가 바깥, 다시 시도가 안쪽이라 사용자 요청 하나는 차단기에 1건으로 센다. 소속을 모르면 막는다(503).
+ *
+ * <p>"멤버 맞음"만 3초 기억한다(RS-04, docs/api/user.md 4절). "멤버 아님" · 401 · 503은 기억하지 않는다. 파드마다 따로 기억하므로 권한
+ * 회수가 최대 약 3초 늦어진다.
  */
 public class OrganizationMembershipClient {
 
@@ -33,6 +39,7 @@ public class OrganizationMembershipClient {
   public static final String NAME = "user-membership";
 
   private static final Duration TIMEOUT = Duration.ofSeconds(1);
+  private static final long CACHE_TTL_NANOS = Duration.ofSeconds(3).toNanos();
 
   private final HttpClient http =
       HttpClient.newBuilder()
@@ -43,15 +50,26 @@ public class OrganizationMembershipClient {
   private final ObjectMapper mapper;
   private final CircuitBreaker breaker;
   private final Retry retry;
+  private final LongSupplier nanoTime;
+  private final ConcurrentHashMap<Key, Remembered> remembered = new ConcurrentHashMap<>();
+  private final Counter cacheHits;
+  private final Counter cacheMisses;
 
   public OrganizationMembershipClient(String baseUrl, ObjectMapper mapper, MeterRegistry meters) {
-    this(baseUrl, mapper, meters, Duration.ofSeconds(10));
+    this(baseUrl, mapper, meters, Duration.ofSeconds(10), System::nanoTime);
   }
 
   OrganizationMembershipClient(
-      String baseUrl, ObjectMapper mapper, MeterRegistry meters, Duration openDuration) {
+      String baseUrl,
+      ObjectMapper mapper,
+      MeterRegistry meters,
+      Duration openDuration,
+      LongSupplier nanoTime) {
     this.baseUrl = baseUrl;
     this.mapper = mapper;
+    this.nanoTime = nanoTime;
+    this.cacheHits = cacheCounter(meters, "hit");
+    this.cacheMisses = cacheCounter(meters, "miss");
     var breakers =
         CircuitBreakerRegistry.of(
             CircuitBreakerConfig.custom()
@@ -90,13 +108,44 @@ public class OrganizationMembershipClient {
   }
 
   public String findRole(long orgId, String userId, String authorization, String requestId) {
+    var key = new Key(orgId, userId);
+    long now = nanoTime.getAsLong();
+    var known = remembered.get(key);
+    if (known != null && now - known.at() < CACHE_TTL_NANOS) {
+      cacheHits.increment();
+      return known.role();
+    }
+    cacheMisses.increment();
+    String role;
     try {
-      return breaker.executeSupplier(
-          Retry.decorateSupplier(retry, () -> ask(orgId, userId, authorization, requestId)));
+      role =
+          breaker.executeSupplier(
+              Retry.decorateSupplier(retry, () -> ask(orgId, userId, authorization, requestId)));
     } catch (Unavailable | CallNotPermittedException e) {
       throw unavailable();
     }
+    if (role == null) {
+      remembered.remove(key);
+    } else {
+      remembered.put(key, new Remembered(role, now));
+    }
+    // 만료된 항목이 쌓이지 않게 가끔 비운다. 키 수는 최근 3초 안의 (조직, 사용자) 수 정도다
+    if (remembered.size() > 10_000)
+      remembered.values().removeIf(r -> now - r.at() >= CACHE_TTL_NANOS);
+    return role;
   }
+
+  private static Counter cacheCounter(MeterRegistry meters, String result) {
+    return Counter.builder("membership.cache.requests")
+        .description("소속 확인 캐시 적중(hit) · user에 물음(miss)")
+        .tag("name", NAME)
+        .tag("result", result)
+        .register(meters);
+  }
+
+  private record Key(long orgId, String userId) {}
+
+  private record Remembered(String role, long at) {}
 
   private String ask(long orgId, String userId, String authorization, String requestId) {
     var builder =

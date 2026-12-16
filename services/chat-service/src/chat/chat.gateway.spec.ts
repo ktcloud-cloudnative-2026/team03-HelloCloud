@@ -59,7 +59,7 @@ const inAnHour = () => Date.now() + 60 * 60 * 1000;
 describe('ChatGateway', () => {
   let gateway: ChatGateway;
   let authService: { verifyToken: jest.Mock };
-  let membershipService: { assertMember: jest.Mock };
+  let membershipService: { assertMember: jest.Mock; forget: jest.Mock };
   let chatService: { getChannel: jest.Mock };
   let socket: FakeSocket;
 
@@ -73,6 +73,7 @@ describe('ChatGateway', () => {
     };
     membershipService = {
       assertMember: jest.fn().mockResolvedValue(undefined),
+      forget: jest.fn(),
     };
     chatService = {
       getChannel: jest.fn().mockResolvedValue({ orgId: 'org1' }),
@@ -143,6 +144,12 @@ describe('ChatGateway', () => {
         code: 1008,
         reason: 'Membership revoked',
       });
+    });
+
+    it('연결이 없어도 그 사용자의 소속 확인 기억을 지운다', () => {
+      gateway.handleMemberEvent(removed('org9', 'u9'));
+
+      expect(membershipService.forget).toHaveBeenCalledWith('org9', 'u9');
     });
 
     it.each([

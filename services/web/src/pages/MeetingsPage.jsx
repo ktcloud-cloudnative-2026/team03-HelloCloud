@@ -173,7 +173,12 @@ export default function MeetingsPage({ orgId, userId, owner }) {
       {transcript && <section>
         <h2>{transcript.title}</h2>
         {transcript.content && <p style={{ whiteSpace: 'pre-wrap' }}>{transcript.content}</p>}
-        {!transcript.content && <p>{transcript.status === 'FAILED' ? '전사에 실패했습니다.' : '저장된 전사 결과를 기다리고 있습니다.'}</p>}
+        {!transcript.content && transcript.status === null && (
+          <p>등록된 전사가 없습니다. 녹음을 끈 회의에서는 전사가 생성되지 않습니다.</p>
+        )}
+        {!transcript.content && transcript.status !== null && (
+          <p>{transcript.status === 'FAILED' ? '전사에 실패했습니다.' : '저장된 전사 결과를 기다리고 있습니다.'}</p>
+        )}
       </section>}
     </section>
   )

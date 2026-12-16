@@ -21,6 +21,8 @@ const RETRY_DELAY_MS = 100;
 // 지표 name 이름표. Java 서비스와 같아서 한 쿼리로 함께 본다
 const NAME = 'user-membership';
 const STATES: BreakerState[] = ['closed', 'open', 'half_open'];
+// "멤버 맞음"만 3초 기억한다(RS-04, docs/api/user.md 4절). Java 공통 클라이언트와 같은 값이다
+const CACHE_TTL_MS = 3000;
 
 // user가 답하지 못한 실패. retryable이면 한 번 더 보낸다
 class UserUnavailable extends Error {
@@ -47,6 +49,9 @@ export class MembershipService {
   private readonly calls: Histogram<'name' | 'kind'>;
   private readonly notPermitted: Counter<'name' | 'kind'>;
   private readonly retries: Counter<'name' | 'kind'>;
+  private readonly cacheRequests: Counter<'name' | 'result'>;
+  // (조직, 사용자) → 멤버로 확인한 시각
+  private readonly remembered = new Map<string, number>();
 
   constructor(metrics: MetricsService) {
     const registers = [metrics.registry];
@@ -82,6 +87,17 @@ export class MembershipService {
       labelNames: ['name', 'kind'] as const,
       registers,
     });
+    this.cacheRequests = new Counter({
+      name: 'membership_cache_requests_total',
+      help: '소속 확인 캐시 적중(hit) · user에 물음(miss)',
+      labelNames: ['name', 'result'] as const,
+      registers,
+    });
+  }
+
+  // MEMBER_REMOVED를 받으면 부른다. 3초 만료를 기다리지 않고 바로 다시 묻게 한다
+  forget(orgId: string, userId: string): void {
+    this.remembered.delete(cacheKey(orgId, userId));
   }
 
   async assertMember(
@@ -92,6 +108,15 @@ export class MembershipService {
     if (!token) {
       throw new ForbiddenException('인증 토큰이 필요합니다.');
     }
+
+    const key = cacheKey(orgId, userId);
+    const now = Date.now();
+    const known = this.remembered.get(key);
+    if (known !== undefined && now - known < CACHE_TTL_MS) {
+      this.cacheRequests.inc({ name: NAME, result: 'hit' });
+      return;
+    }
+    this.cacheRequests.inc({ name: NAME, result: 'miss' });
 
     const url = new URL(
       `/internal/users/orgs/${encodeURIComponent(orgId)}/members/${encodeURIComponent(userId)}`,
@@ -125,7 +150,19 @@ export class MembershipService {
     this.breaker.record(false);
     end({ kind: 'successful' });
     if (answer.membership?.member !== true) {
+      this.remembered.delete(key);
       throw new ForbiddenException('해당 조직의 구성원이 아닙니다.');
+    }
+    this.remember(key, now);
+  }
+
+  private remember(key: string, now: number): void {
+    this.remembered.set(key, now);
+    // 만료된 항목이 쌓이지 않게 가끔 비운다. 키 수는 최근 3초 안의 (조직, 사용자) 수 정도다
+    if (this.remembered.size > 10_000) {
+      for (const [k, at] of this.remembered) {
+        if (now - at >= CACHE_TTL_MS) this.remembered.delete(k);
+      }
     }
   }
 
@@ -202,6 +239,10 @@ export class MembershipService {
       throw new UserUnavailable(false);
     }
   }
+}
+
+function cacheKey(orgId: string, userId: string): string {
+  return `${orgId}\u0000${userId}`;
 }
 
 function unavailable(): ServiceUnavailableException {

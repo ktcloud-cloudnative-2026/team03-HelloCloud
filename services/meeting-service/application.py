@@ -136,12 +136,19 @@ def public(meeting):
 def livekit_config():
     names = ("LIVEKIT_API_URL", "LIVEKIT_PUBLIC_URL", "LIVEKIT_API_KEY", "LIVEKIT_API_SECRET")
     settings = [os.getenv(name) for name in names]
+    pair = os.getenv("LIVEKIT_KEY_PAIR")
+    # LIVEKIT_KEYS가 여러 줄이면 서명에 사용할 키를 임의로 고르지 않는다.
+    if pair and not any(settings[2:]) and len(pair.splitlines()) == 1:
+        key, _, secret = pair.partition(":")
+        settings[2:] = [key.strip(), secret.strip()]
     if not all(settings):
         raise HTTPException(503, "화상회의 서버 연결을 준비 중입니다.")
     return settings
 
 
 def room_egress(name):
+    if os.getenv("MEETING_RECORDING_ENABLED") == "false":
+        return None
     names = ("MEETING_S3_ENDPOINT", "MEETING_S3_BUCKET", "MEETING_S3_ACCESS_KEY",
              "MEETING_S3_SECRET_KEY")
     settings = [os.getenv(key) for key in names]

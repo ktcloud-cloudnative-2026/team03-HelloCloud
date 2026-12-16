@@ -52,15 +52,15 @@ API에서는 모든 ID를 문자열로 주고받습니다. 저장 방식은 서�
 ### 로그인과 소속 확인
 
 1. 브라우저는 Keycloak에서 받은 로그인 토큰(JWT)을 `Authorization: Bearer 토큰`으로 보냅니다.
-2. 입구와 각 서비스가 토큰을 확인합니다.
-3. 조직 데이터 API는 user 서비스에 소속을 확인합니다. 결과는 최대 5초만 기억합니다(RS-04). 5초를 넘기면 권한 회수 기준(US-04)을 지킬 수 없기 때문입니다.
+2. 각 서비스가 토큰을 확인합니다. 입구는 요청 한도를 사용자마다 세려고 서명만 확인하고, 토큰이 없거나 잘못돼도 막지 않습니다(#351).
+3. 조직 데이터 API는 user 서비스에 소속을 확인합니다. "멤버 맞음"만 3초 기억합니다(RS-04, document · meeting은 제외). 5초를 넘기면 권한 회수 기준(US-04)을 지킬 수 없기 때문입니다.
 
 | 상황 | 응답 | 이유 |
 |---|---|---|
 | 토큰이 없거나 잘못됨, 만료됨 | 401 | 다시 로그인해야 합니다 |
 | 로그인했지만 조직 멤버가 아님 | 403 | US-05 |
 | 멤버지만 권한이 부족함(예: OWNER 전용) | 403 | |
-| 요청 한도를 넘음 | 429 + `Retry-After` | RS-05 |
+| 요청 한도를 넘음(사용자당 1분 300건, 입구에서 셈) | 429 + `Retry-After: 60`, 본문 `code: RATE_LIMITED` | RS-05 |
 | user 서비스가 멈춰 소속을 확인할 수 없고 기억한 결과도 없음 | 503 | 접근은 막되, 미소속과 구분합니다 |
 
 WebSocket은 연결할 때 헤더를 자유롭게 넣을 수 없으므로, 연결 후 인증 메시지나 도구의 인증 기능으로 토큰을 보냅니다. 토큰은 로그에 남을 수 있어 주소에 넣지 않습니다.
@@ -131,7 +131,7 @@ Problem Details(`application/problem+json`) 형식을 쓰고, 화면에서 오�
 |---|---|---|---|---|---|
 | 1 | 조직 서비스 전부 → user | `GET /internal/users/orgs/{orgId}/members/{userId}` | 소속 확인 | 토큰 전달 | US-04, US-05 |
 | 2 | chat → board | `POST /internal/boards/{boardId}/cards` | 메시지를 칸반 카드로 | 토큰 전달 | US-09 |
-| 3 | notification → user | `GET /internal/users/orgs/{orgId}/members/{userId}`, `POST /internal/users/emails` | 수신자 확인, 이메일 주소 찾기 | 토큰 전달 / 서비스 신원 | US-17, US-18 |
+| 3 | notification → user | `GET /internal/users/orgs/{orgId}/members/{userId}`, `GET /internal/users/orgs/{orgId}/notification-recipients/{userId}` | 수신자 확인, 이메일 주소 찾기 | 토큰 전달 / 서비스 신원 + 전용 토큰 | US-17, US-18 |
 | 4 | notification → chat | `POST /internal/chat/channels/{channelId}/system-messages` | 장애 알림을 채널로 | 서비스 신원 | US-19 |
 | 5 | Alertmanager → notification | `POST /internal/notifications/alertmanager` | 장애 알림 수신 | 서비스 신원 | US-19 |
 | 6 | LiveKit → meeting | `POST /internal/meetings/livekit-webhook` | 회의 종료 · 음성 저장 완료 | LiveKit 서명 | US-24 |
@@ -141,7 +141,7 @@ Problem Details(`application/problem+json`) 형식을 쓰고, 화면에서 오�
 
 ### 서비스 관계도 (NetworkPolicy 기준)
 
-누가 누구와 통신하는지 모은 표입니다. 12/14에 코드와 배포 설정에서 확인했습니다. **이 표에 없는 통신은 막습니다**(NS-04). 새 연결이 생기면 이 표와 정책을 같은 PR에서 고칩니다.
+누가 누구와 통신하는지 모은 표입니다. 12/14에 코드와 배포 설정에서 확인했고, 12/15에 요청 한도(#351)의 입구 · 한도 서버를 더했습니다. **이 표에 없는 통신은 막습니다**(NS-04). 새 연결이 생기면 이 표와 정책을 같은 PR에서 고칩니다.
 
 ```mermaid
 flowchart LR
@@ -151,6 +151,9 @@ flowchart LR
   chat -->|카드 만들기| board
   calendar -->|예약 알림| notification
   notification -->|장애 알림| chat
+  gateway[입구] -->|사용자별 요청 한도| ratelimit[한도 서버]
+  gateway -->|토큰 공개키| keycloak[Keycloak]
+  ratelimit -->|요청 횟수| redis[(Redis)]
 ```
 
 | 서비스 | 이 서비스를 부르는 서비스 | 쓰는 DB (DB VM) | 그 밖에 나가는 곳 |
@@ -165,6 +168,8 @@ flowchart LR
 | document | 없음 | MongoDB, Redis | user |
 | meeting | LiveKit | PostgreSQL, Redis | user, LiveKit |
 | 음성 변환 처리기 | 없음 | PostgreSQL, Redis | SeaweedFS |
+| 입구(Envoy Gateway 프록시) | 외부 사용자 | 없음 | 경로에 맞는 서비스, 한도 서버, Keycloak(토큰 서명 확인용 공개키) |
+| 한도 서버(`envoy-gateway-system`) | 입구 | Redis | 없음 |
 
 calendar의 Google 반영은 설계가 Redis Streams지만 지금 코드는 PostgreSQL의 작업 표로 처리해 Redis를 쓰지 않습니다. 표는 코드 기준이며, 설계와 코드 중 어느 쪽에 맞출지는 담당자가 정합니다.
 
@@ -172,7 +177,7 @@ calendar의 Google 반영은 설계가 Redis Streams지만 지금 코드는 Post
 
 - **들어오는 쪽:** 입구(Envoy Gateway)에서 오는 사용자 요청(음성 변환 처리기 제외), 지표를 내보내는 서비스는 Prometheus의 수집. 모니터링 통신은 [모니터링 통신 목록](../../observability.md#모니터링-통신-목록-networkpolicy-ns-04)을 따릅니다.
 - **나가는 쪽:** 이름 찾기(CoreDNS). 로그인 토큰을 확인하는 서비스(web과 음성 변환 처리기 제외)는 Keycloak도 필요합니다.
-- dev는 메시의 통신(istiod, Ambient면 15008 포트)도 열어야 합니다(#288).
+- dev는 사이드카가 설정과 인증서를 받는 통신(istiod 15012 포트)도 열어야 합니다(#288).
 
 NetworkPolicy는 주소와 포트로만 판단하고 도메인 이름은 모릅니다. 그래서 Google · Gmail은 "내부 대역이 아닌 주소의 443 포트"로 엽니다. **포기하는 점:** calendar와 notification은 Google이 아닌 외부 주소의 443 포트에도 나갈 수 있습니다.
 

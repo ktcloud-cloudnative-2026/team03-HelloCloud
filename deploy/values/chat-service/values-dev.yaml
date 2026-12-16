@@ -13,7 +13,10 @@ extraEnv:
         key: CHAT_ALERT_TOKEN
         optional: true
 image:
-  tag: "8a60ee5"
+  tag: "abd3d1e"
 serviceAccount:
   create: true
 istioSidecarInjection: true
+# 장애 알림을 채널에 올리는 notification만 /internal을 부를 수 있다(NS-03)
+istioInternalCallers:
+  - notification-service

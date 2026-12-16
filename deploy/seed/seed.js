@@ -2,7 +2,7 @@
 // MODE=seed: 이름이 PREFIX로 시작하는 조직이 이미 있으면 멈춘다(중복을 쌓지 않음). 먼저 MODE=cleanup을 돌린다.
 // MODE=cleanup: PREFIX 조직의 파일을 지우고 조직을 지운다. 채팅 채널 · 메시지는 지우는 API가 없어 MongoDB에 남는다(아무도 열 수 없음).
 import http from 'k6/http';
-import { fail } from 'k6';
+import { fail, sleep } from 'k6';
 import encoding from 'k6/encoding';
 
 const BASE_URL = __ENV.BASE_URL || 'http://10.10.24.101';
@@ -49,7 +49,12 @@ function login(prefix) {
 
 function call(token, method, path, body, want) {
   const params = { headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, tags: { name: path.replace(/\d+/g, '{id}').split('?')[0] } };
-  const res = http.request(method, `${BASE_URL}${path}`, body === undefined ? null : JSON.stringify(body), params);
+  let res = http.request(method, `${BASE_URL}${path}`, body === undefined ? null : JSON.stringify(body), params);
+  // 사용자별 요청 한도(1분 300건, #351)에 닿으면 알려 준 시간만큼 쉬고 같은 요청을 다시 보낸다
+  for (let retry = 0; res.status === 429 && retry < 3; retry++) {
+    sleep(Number(res.headers['Retry-After']) || 60);
+    res = http.request(method, `${BASE_URL}${path}`, body === undefined ? null : JSON.stringify(body), params);
+  }
   if (!want.includes(res.status)) fail(`${method} ${path} 실패: ${res.status} ${res.body}`);
   return res.body ? res.json() : null;
 }
