@@ -30,4 +30,5 @@ spec:
           sendResolved: true
           username: IdeaConnection-prod-Alertmanager
           title: '{{ .Status | toUpper }} - IdeaConnection prod'
-          message: '{{ range .Alerts }}{{ .Annotations.summary }}{{ "\n" }}{{ end }}'
+          # 줄마다 등급을 앞에 붙인다(#391, dev와 같음)
+          message: '{{ range .Alerts }}{{ with .Labels.severity }}[{{ . }}] {{ end }}{{ .Annotations.summary }}{{ "\n" }}{{ end }}'
