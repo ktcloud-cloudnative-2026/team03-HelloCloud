@@ -15,7 +15,7 @@ import ProfileDialog from '../components/ProfileDialog'
 import { initial } from '../profile/name'
 import { relativeTime } from './dashboard/activity'
 import { useDashboardData } from './dashboard/useDashboardData'
-import { menuItems, menuLabel } from './dashboardMenu'
+import { workspaceMenu, menuLabel } from './dashboardMenu'
 import './Dashboard.css'
 
 const DocumentsPage = lazy(() => import('./DocumentsPage'))
@@ -43,6 +43,18 @@ function Dashboard({ organization, onBack, onLeave, onRename }) {
   const [nameError, setNameError] = useState('')
   const [renaming, setRenaming] = useState(false)
   const [activeMenu, setActiveMenu] = useState('dashboard')
+  const [meetingsEnabled, setMeetingsEnabled] = useState(false)
+  useEffect(() => {
+    if (!window.isSecureContext) return
+    const controller = new AbortController()
+    fetch('/features/meetings.json', { cache: 'no-store', signal: controller.signal })
+      .then((response) => response.ok && response.json())
+      .then((enabled) => {
+        if (!controller.signal.aborted) setMeetingsEnabled(enabled === true)
+      })
+      .catch(() => {}) // 설정을 읽지 못하면 메뉴를 숨긴다.
+    return () => controller.abort()
+  }, [])
   const [chatSource, setChatSource] = useState(null)
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [inviteOpen, setInviteOpen] = useState(false)
@@ -124,7 +136,7 @@ function Dashboard({ organization, onBack, onLeave, onRename }) {
         <div className="dashboard-sidebar-label">WORKSPACE</div>
 
         <nav className="dashboard-navigation" aria-label="워크스페이스 메뉴">
-          {menuItems.map((item) => (
+          {workspaceMenu(meetingsEnabled).map((item) => (
             <button
               key={item.id}
               type="button"

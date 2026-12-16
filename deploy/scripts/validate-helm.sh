@@ -11,7 +11,7 @@ for app in user-service file-service chat-service web board-service calendar-ser
     CHART="$DEPLOY_DIR/charts/web"
   fi
   environments=(dev prod)
-  if [[ "$app" == board-service || "$app" == calendar-service || "$app" == notification-service || "$app" == document-service || "$app" == meeting-service || "$app" == meeting-worker ]]; then
+  if [[ "$app" == board-service || "$app" == calendar-service || "$app" == notification-service || "$app" == document-service || "$app" == meeting-worker ]]; then
     environments=(dev)
   fi
   for environment in "${environments[@]}"; do

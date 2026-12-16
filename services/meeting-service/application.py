@@ -46,7 +46,10 @@ async def database():
 async def lifespan(app):
     issuer = os.environ["OIDC_ISSUER_URI"]
     app.state.issuer = issuer
-    app.state.keys = jwt.PyJWKClient(issuer + "/protocol/openid-connect/certs", timeout=2)
+    app.state.keys = jwt.PyJWKClient(
+        issuer + "/protocol/openid-connect/certs", timeout=2,
+        headers={"User-Agent": "idcn-meeting-service"},
+    )
     app.state.redis = Redis.from_url(os.environ["REDIS_URL"]) if os.getenv("REDIS_URL") else None
     async with httpx.AsyncClient(timeout=1.0) as client:
         app.state.http = client
