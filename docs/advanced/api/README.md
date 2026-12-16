@@ -131,7 +131,7 @@ Problem Details(`application/problem+json`) 형식을 쓰고, 화면에서 오�
 |---|---|---|---|---|---|
 | 1 | 조직 서비스 전부 → user | `GET /internal/users/orgs/{orgId}/members/{userId}` | 소속 확인 | 토큰 전달 | US-04, US-05 |
 | 2 | chat → board | `POST /internal/boards/{boardId}/cards` | 메시지를 칸반 카드로 | 토큰 전달 | US-09 |
-| 3 | notification → user | `GET /internal/users/orgs/{orgId}/members/{userId}`, `POST /internal/users/emails` | 수신자 확인, 이메일 주소 찾기 | 토큰 전달 / 서비스 신원 | US-17, US-18 |
+| 3 | notification → user | `GET /internal/users/orgs/{orgId}/members/{userId}`, `GET /internal/users/orgs/{orgId}/notification-recipients/{userId}` | 수신자 확인, 이메일 주소 찾기 | 토큰 전달 / 서비스 신원 + 전용 토큰 | US-17, US-18 |
 | 4 | notification → chat | `POST /internal/chat/channels/{channelId}/system-messages` | 장애 알림을 채널로 | 서비스 신원 | US-19 |
 | 5 | Alertmanager → notification | `POST /internal/notifications/alertmanager` | 장애 알림 수신 | 서비스 신원 | US-19 |
 | 6 | LiveKit → meeting | `POST /internal/meetings/livekit-webhook` | 회의 종료 · 음성 저장 완료 | LiveKit 서명 | US-24 |
@@ -177,7 +177,7 @@ calendar의 Google 반영은 설계가 Redis Streams지만 지금 코드는 Post
 
 - **들어오는 쪽:** 입구(Envoy Gateway)에서 오는 사용자 요청(음성 변환 처리기 제외), 지표를 내보내는 서비스는 Prometheus의 수집. 모니터링 통신은 [모니터링 통신 목록](../../observability.md#모니터링-통신-목록-networkpolicy-ns-04)을 따릅니다.
 - **나가는 쪽:** 이름 찾기(CoreDNS). 로그인 토큰을 확인하는 서비스(web과 음성 변환 처리기 제외)는 Keycloak도 필요합니다.
-- dev는 메시의 통신(istiod, Ambient면 15008 포트)도 열어야 합니다(#288).
+- dev는 사이드카가 설정과 인증서를 받는 통신(istiod 15012 포트)도 열어야 합니다(#288).
 
 NetworkPolicy는 주소와 포트로만 판단하고 도메인 이름은 모릅니다. 그래서 Google · Gmail은 "내부 대역이 아닌 주소의 443 포트"로 엽니다. **포기하는 점:** calendar와 notification은 Google이 아닌 외부 주소의 443 포트에도 나갈 수 있습니다.
 

@@ -61,7 +61,7 @@
 | 대상 | 주소 | 언제 |
 |---|---|---|
 | user | `GET /internal/users/orgs/{orgId}/members/{userId}` | 수신자가 멤버인지 확인할 때. 보낸 사람의 토큰 전달 |
-| user | `POST /internal/users/emails` | 이메일을 보내기 전 |
+| user | `GET /internal/users/orgs/{orgId}/notification-recipients/{userId}` | 이메일을 보내기 전. 전용 토큰(`X-Notification-Token`) 전달 |
 | chat | `POST /internal/chat/channels/{channelId}/system-messages` | 장애 알림 전달 |
 | Gmail | 외부 API | 이메일 발송 |
 
