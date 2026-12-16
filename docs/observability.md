@@ -406,6 +406,8 @@ k6 수신 결과까지 함께 확인해 서로 다른 파드 간 메시지 100�
 | (prod) HTTP 5xx 에러율 5% 초과가 5분 지속 (`IdeaConnectionHighErrorRate`, ⑧ 리허설 뒤 위 dev 경보로 바꿈) | Discord #alertmanager-관리 | [HTTP 5xx 경보 대응](runbook.md#http-5xx-에러율-경보-대응) |
 | 내부 호출(`/internal`) 5xx가 10분 동안 5건 이상 (`IdeaConnectionInternalErrors`) | Discord #alertmanager-관리 | 해당 서비스 로그 · 호출한 쪽(예약 알림, 경보 웹훅 등) 확인 |
 | dev cp 남은 메모리 500Mi 미만이 3분 지속 (`IdeaConnectionControlPlaneMemoryLow`) | Discord #alertmanager-관리 | cp에서 VS Code 원격 접속 · 빌드 중단, API 서버 메모리 확인 |
+| (dev) DB VM의 Redis · MySQL · MongoDB 중 하나가 1분 넘게 연결 안 됨 (`IdeaConnectionDatabaseDown`, critical) | Discord #alertmanager-관리 | [Redis가 멈춤](runbook.md#redis가-멈춤--새-메시지가-실시간으로-안-옴) · [MongoDB가 멈춤](runbook.md#mongodb가-멈춤--채팅-메시지를-저장--조회하지-못함) · [user 서비스가 멈춤](runbook.md#user-서비스가-멈춤--조직-api가-503)(MySQL) |
+| (dev) DB VM exporter에 2분 넘게 접속 안 됨 (`IdeaConnectionDatabaseScrapeDown`, warning). 여러 개가 함께 울리면 DB VM 전체가 꺼졌을 수 있음 | Discord #alertmanager-관리 | DB VM 상태 · exporter 컨테이너 확인(bastion 경유) |
 | 기본 경보: 파드 반복 재시작(`KubePodCrashLooping`) · 파드 수 미달(`KubeDeploymentReplicasMismatch`) · 파드 15분 넘게 준비 안 됨(`KubePodNotReady`) · 지표 수집 끊김(`TargetDown`) | Discord #alertmanager-관리 | 파드 이벤트 · 로그 확인 (dev. TargetDown만 meeting · document 제외) |
 
 ### HTTP 5xx 에러율 경보 (#132, 지금은 prod만)
@@ -429,11 +431,13 @@ dev는 12/15 에러 예산 소진 속도 경보로 바꿨습니다([8장 경보]
 - 알림 대상 네임스페이스: `monitoring`, `ideaconnection-dev`
 - 알림 대상 경보(dev): `IdeaConnectionErrorBudgetBurnCritical`, `IdeaConnectionErrorBudgetBurnWarning`, `IdeaConnectionErrorsLowTraffic`,
   `IdeaConnectionServiceDown`, `IdeaConnectionLatencyBudgetBurnFast`, `IdeaConnectionLatencyBudgetBurnSlow`,
-  `IdeaConnectionInternalErrors`, `IdeaConnectionControlPlaneMemoryLow`, `KubePodCrashLooping`,
+  `IdeaConnectionInternalErrors`, `IdeaConnectionControlPlaneMemoryLow`, `IdeaConnectionDatabaseDown`,
+  `IdeaConnectionDatabaseScrapeDown`, `KubePodCrashLooping`,
   `KubeDeploymentReplicasMismatch`, `KubePodNotReady`, `TargetDown`. meeting · document는 지표 주소가 없어 TargetDown이
   계속 울려서, 지표가 생길 때까지 그 두 서비스의 TargetDown만 뺀다(#327)
 - 메시지에는 `summary`와 함께 대상 이름이 든 `description`을 보낸다. 줄마다 앞에 등급(`[critical]` · `[warning]`)을 붙인다(dev · prod, #391)
-- DB VM · 부하 발생기 VM(`db-vm-*`, `loadgen-node`)은 `namespace` 라벨이 없어 이 경로로 TargetDown이 오지 않는다. DB VM 경보는 #298에서 따로 정한다
+- DB VM · 부하 발생기 VM(`db-vm-*`, `loadgen-node`)은 `namespace` 라벨이 없어 이 경로로 TargetDown이 오지 않는다. 그래서 DB VM은 멈춤 경보 2개에 `namespace: monitoring`을 붙여 따로 보낸다(#391). 디스크 · PostgreSQL 경보는 #391에서 이어서 한다
+- DB 멈춤 경보는 promtool 가짜 데이터로만 시험했다. 실제로 멈춰서 지표가 0이 되는지는 Redis만 장애 주입 시험 3(#389)에서 확인하고, MySQL · MongoDB는 일부러 멈추지 않아 실제 확인 기록이 없다
 - cp 메모리 경보는 cp가 멈춰 지표가 사라져도 15분 동안 유지한다(`keep_firing_for`)
 - Discord 웹후크 이름: `IdeaConnection-Alertmanager`
 - 웹후크 Secret: `monitoring/ideaconnection-discord-webhook`

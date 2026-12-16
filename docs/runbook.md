@@ -44,9 +44,21 @@
 | 항목 | 내용 |
 |---|---|
 | 영향 | 메시지는 MongoDB에 먼저 저장됩니다. Redis가 멈춘 동안에는 같은 파드 사용자를 포함해 모두 실시간 전달과 멤버 제거 알림이 빠집니다. Redis 단절만으로 브라우저 WebSocket이 끊기지는 않아 Redis가 돌아와도 놓친 메시지가 자동으로 채워지지 않고, 새로고침으로 재연결·재조회하면 보입니다([11/26 prod 시험](observability.md#7-s5-prod-장애-검증-결과-241)) |
+| 알아채는 법 | 5xx가 늘지 않을 수 있어 에러율 경보로는 모를 수 있습니다. dev는 Discord에 `IdeaConnectionDatabaseDown`(`db-vm-redis`)이 1분 뒤 옵니다(#391) |
 | 확인할 명령 | `kubectl -n ideaconnection-<env> logs deploy/chat-service --tail=100` (Redis 연결 오류), DB VM에서 Redis 컨테이너 상태(bastion 경유) |
 | 흔한 원인 | DB VM의 Redis 컨테이너 중지, 오래 조용한 연결이 끊김(#193) |
 | 조치 | Redis 컨테이너를 다시 띄우고, chat 로그에서 다시 연결됐는지 확인합니다. 그동안 내보낸 멤버가 있으면 실시간 연결이 남아 있을 수 있어 chat 파드를 다시 시작합니다 |
+| 되돌리기 | 해당 없음 |
+
+### MongoDB가 멈춤 — 채팅 메시지를 저장 · 조회하지 못함
+
+| 항목 | 내용 |
+|---|---|
+| 영향 | MongoDB는 chat만 씁니다(메시지 · 결정 기록). 멈춘 동안 채팅 보내기 · 지난 메시지 조회가 실패합니다. 다른 기능(게시판 · 일정 · 파일 · 로그인)은 MySQL이라 그대로입니다 |
+| 알아채는 법 | dev는 Discord에 `IdeaConnectionDatabaseDown`(`db-vm-mongodb`)이 1분 뒤 옵니다(#391). chat `/api/chat/*` 5xx가 늘면 에러 예산 경보도 함께 옵니다 |
+| 확인할 명령 | `kubectl -n ideaconnection-<env> logs deploy/chat-service --tail=100` (MongoDB 연결 오류), DB VM에서 MongoDB 컨테이너 상태(bastion 경유) |
+| 흔한 원인 | DB VM의 MongoDB 컨테이너 중지, DB VM 메모리 · 디스크 부족 |
+| 조치 | MongoDB 컨테이너를 다시 띄우고, chat 로그에서 다시 연결됐는지와 메시지 보내기 · 조회가 되는지 확인합니다 |
 | 되돌리기 | 해당 없음 |
 
 ### HTTP 5xx 에러율 경보 대응
