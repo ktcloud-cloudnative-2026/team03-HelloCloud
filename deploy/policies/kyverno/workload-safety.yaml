@@ -32,3 +32,11 @@ spec:
         c.image.matches('^.+(:[^/:@]+|@[^@]+)$') &&
         !c.image.matches('.*:latest(@.*)?$'))
       message: "Use an explicit image tag or digest. The latest tag is prohibited."
+    - expression: >-
+        variables.containers.all(c,
+        c.?resources.?requests.?cpu.hasValue())
+      message: "Containers must declare a CPU request."
+    - expression: >-
+        variables.containers.all(c,
+        c.?resources.?limits.?memory.hasValue())
+      message: "Containers must declare a memory limit."

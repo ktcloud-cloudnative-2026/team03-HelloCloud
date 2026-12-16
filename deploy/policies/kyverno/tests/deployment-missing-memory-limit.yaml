@@ -1,0 +1,22 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: deployment-missing-memory-limit
+spec:
+  selector:
+    matchLabels:
+      app: deployment-missing-memory-limit
+  template:
+    metadata:
+      labels:
+        app: deployment-missing-memory-limit
+    spec:
+      containers:
+        - name: app
+          image: "nginx:1.28"
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+          resources:
+            requests:
+              cpu: 25m

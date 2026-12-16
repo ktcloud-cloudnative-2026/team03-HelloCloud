@@ -21,3 +21,8 @@ spec:
           securityContext:
             runAsNonRoot: true
             runAsUser: 101
+          resources:
+            requests:
+              cpu: 25m
+            limits:
+              memory: 128Mi

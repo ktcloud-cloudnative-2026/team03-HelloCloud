@@ -140,6 +140,8 @@ jobs:
             case "$fixture" in
               *-root.yaml) expected='Containers must run as non-root.' ;;
               *-latest.yaml|*-no-tag.yaml) expected='Use an explicit image tag or digest.' ;;
+              *-missing-cpu-request.yaml) expected='Containers must declare a CPU request.' ;;
+              *-missing-memory-limit.yaml) expected='Containers must declare a memory limit.' ;;
               *) echo "알 수 없는 테스트 파일 $fixture"; exit 1 ;;
             esac
             echo "=== $fixture ==="
