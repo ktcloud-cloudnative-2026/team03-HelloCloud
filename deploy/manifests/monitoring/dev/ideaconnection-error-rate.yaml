@@ -134,7 +134,7 @@ spec:
             namespace: monitoring
           annotations:
             summary: "DB VM {{ $labels.job }} 응답 없음"
-            description: "{{ $labels.job }}({{ $labels.instance }})가 1분 넘게 DB에 연결하지 못합니다. DB VM에서 컨테이너 상태를 확인하세요(런북 \"Redis가 멈춤\" · \"user 서비스가 멈춤\")."
+            description: "{{ $labels.job }}({{ $labels.instance }})가 1분 넘게 DB에 연결하지 못합니다. DB VM에서 컨테이너 상태를 확인하세요(런북 \"Redis가 멈춤\" · \"MongoDB가 멈춤\" · \"user 서비스가 멈춤\"(MySQL))."
         # exporter 자체에 접속이 안 됨 = exporter가 멈췄거나 DB VM 전체가 꺼짐. 이때는 위 경보가 값이 없어 울리지 않는다
         - alert: IdeaConnectionDatabaseScrapeDown
           expr: up{job=~"db-vm-.*"} == 0

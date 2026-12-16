@@ -50,6 +50,17 @@
 | 조치 | Redis 컨테이너를 다시 띄우고, chat 로그에서 다시 연결됐는지 확인합니다. 그동안 내보낸 멤버가 있으면 실시간 연결이 남아 있을 수 있어 chat 파드를 다시 시작합니다 |
 | 되돌리기 | 해당 없음 |
 
+### MongoDB가 멈춤 — 채팅 메시지를 저장 · 조회하지 못함
+
+| 항목 | 내용 |
+|---|---|
+| 영향 | MongoDB는 chat만 씁니다(메시지 · 결정 기록). 멈춘 동안 채팅 보내기 · 지난 메시지 조회가 실패합니다. 다른 기능(게시판 · 일정 · 파일 · 로그인)은 MySQL이라 그대로입니다 |
+| 알아채는 법 | dev는 Discord에 `IdeaConnectionDatabaseDown`(`db-vm-mongodb`)이 1분 뒤 옵니다(#391). chat `/api/chat/*` 5xx가 늘면 에러 예산 경보도 함께 옵니다 |
+| 확인할 명령 | `kubectl -n ideaconnection-<env> logs deploy/chat-service --tail=100` (MongoDB 연결 오류), DB VM에서 MongoDB 컨테이너 상태(bastion 경유) |
+| 흔한 원인 | DB VM의 MongoDB 컨테이너 중지, DB VM 메모리 · 디스크 부족 |
+| 조치 | MongoDB 컨테이너를 다시 띄우고, chat 로그에서 다시 연결됐는지와 메시지 보내기 · 조회가 되는지 확인합니다 |
+| 되돌리기 | 해당 없음 |
+
 ### HTTP 5xx 에러율 경보 대응
 
 | 항목 | 내용 |
