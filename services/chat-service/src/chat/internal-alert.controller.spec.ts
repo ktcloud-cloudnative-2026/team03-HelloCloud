@@ -1,4 +1,7 @@
-import { BadRequestException, ForbiddenException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, INestApplication } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+import request from 'supertest';
+import { App } from 'supertest/types';
 
 import { ChatService } from './chat.service';
 import { InternalAlertController } from './internal-alert.controller';
@@ -42,5 +45,29 @@ describe('InternalAlertController', () => {
     expect(chat.createMessage).toHaveBeenCalledWith(
       'ch1', 'system:alertmanager', 'system:' + alert.alertFingerprint, alert.text, [], [], 'SYSTEM',
     );
+  });
+
+  describe('주소 대소문자', () => {
+    let app: INestApplication<App>;
+
+    beforeEach(async () => {
+      const moduleRef = await Test.createTestingModule({
+        controllers: [InternalAlertController],
+        providers: [{ provide: ChatService, useValue: chat }],
+      }).compile();
+      app = moduleRef.createNestApplication();
+      await app.init();
+    });
+
+    afterEach(() => app.close());
+
+    it.each([
+      ['/internal/chat/channels/ch1/system-messages', 201],
+      ['/INTERNAL/chat/channels/ch1/system-messages', 404],
+      ['/Internal/chat/channels/ch1/system-messages', 404],
+    ])('%s 요청은 %i', async (path, status) => {
+      await request(app.getHttpServer()).post(path).set('x-alert-token', token).send(alert).expect(status);
+      expect(chat.createMessage).toHaveBeenCalledTimes(status === 201 ? 1 : 0);
+    });
   });
 });
