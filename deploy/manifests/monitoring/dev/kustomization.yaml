@@ -16,5 +16,12 @@ configMapGenerator:
     options:
       labels:
         grafana_dashboard: "1"
+  # 발표용 SLO 한눈에(#396). 소진 속도 기록 규칙이 dev에만 있어 dev에만 둔다
+  - name: grafana-dashboard-idcn-slo-overview
+    files:
+      - idcn-slo-overview.json
+    options:
+      labels:
+        grafana_dashboard: "1"
 generatorOptions:
   disableNameSuffixHash: true
