@@ -1,3 +1,6 @@
+image:
+  tag: "aeb6986"
+
 serviceAccount:
   create: false
 
