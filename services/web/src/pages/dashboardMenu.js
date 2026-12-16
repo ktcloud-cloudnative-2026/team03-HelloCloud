@@ -10,7 +10,14 @@ export const menuItems = [
   { id: 'documents', icon: 'folder', label: '공동 문서' },
 ]
 
+const meetingItem = { id: 'meetings', icon: 'users', label: '화상회의' }
+
+export function workspaceMenu(meetingsEnabled) {
+  return meetingsEnabled === true ? [...menuItems, meetingItem] : menuItems
+}
+
 // 모르는 메뉴면 첫 화면 이름을 보여 준다
 export function menuLabel(id) {
+  if (id === meetingItem.id) return meetingItem.label
   return (menuItems.find((item) => item.id === id) ?? menuItems[0]).label
 }
