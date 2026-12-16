@@ -44,6 +44,7 @@ spec:
           username: IdeaConnection-Alertmanager
           title: '{{ .Status | toUpper }} - IdeaConnection'
           # 기본 경보의 summary는 "Pod is crash looping." 같은 고정 문장이라, 대상 이름이 든 description도 보낸다
-          message: '{{ range .Alerts }}{{ .Annotations.summary }}{{ "\n" }}{{ .Annotations.description }}{{ "\n" }}{{ end }}'
+          # 급한 경보인지 바로 보이게 줄마다 등급을 앞에 붙인다(#391)
+          message: '{{ range .Alerts }}{{ with .Labels.severity }}[{{ . }}] {{ end }}{{ .Annotations.summary }}{{ "\n" }}{{ .Annotations.description }}{{ "\n" }}{{ end }}'
     # 받는 곳 없이 버리는 용도(위 TargetDown 제외)
     - name: drop
