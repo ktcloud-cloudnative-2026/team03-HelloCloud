@@ -1,6 +1,6 @@
 replicaCount: 1
 image:
-  tag: "a290acf"
+  tag: "43819d9"
 serviceAccount:
   create: true
 extraEnv:
