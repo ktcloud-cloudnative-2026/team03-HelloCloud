@@ -122,6 +122,20 @@ jobs:
             exit 1
           fi
 
+          # dev·prod 원본 YAML에서 정책 대상만 추려 중복 ReferenceGrant를 피한다.
+          manifest_dir="$kyverno_dir/manifests"
+          python3 deploy/scripts/collect-kyverno-workloads.py "$manifest_dir"
+
+          report=$("$kyverno" apply "$policy" --resource "$manifest_dir" 2>&1) || {
+            printf '%s\n' "$report"
+            exit 1
+          }
+          printf '%s\n' "$report"
+          if ! grep -Eq '(^|[[:space:]])pass: [1-9][0-9]*,' <<< "$report"; then
+            echo "Kyverno 검사에서 통과한 비 Helm 워크로드가 없습니다."
+            exit 1
+          fi
+
           for fixture in deploy/policies/kyverno/tests/*.yaml; do
             case "$fixture" in
               *-root.yaml) expected='Containers must run as non-root.' ;;

@@ -20,6 +20,9 @@ spec:
       containers:
         - name: keycloak
           image: quay.io/keycloak/keycloak:26.4.0
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
           args: ["start", "--import-realm"]
           ports:
             - name: http
