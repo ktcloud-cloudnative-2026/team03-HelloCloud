@@ -1,7 +1,7 @@
 # 0002. 서비스 메시는 Istio 사이드카 방식으로 한다
 
 - 날짜: 2026-12-16
-- 상태: 제안 (네트워크 · 보안 담당 박건률 확인 뒤 채택, [#288](https://github.com/ktcloud-cloudnative-2026/team03-HelloCloud/issues/288))
+- 상태: 채택 (네트워크 · 보안 담당 박건률 동의, [#288](https://github.com/ktcloud-cloudnative-2026/team03-HelloCloud/issues/288))
 - 관련 요구사항: [NS-01 ~ NS-07](../advanced/requirements.md#24-네트워크--보안-ns--박건률), SC-05
 
 ## 배경
