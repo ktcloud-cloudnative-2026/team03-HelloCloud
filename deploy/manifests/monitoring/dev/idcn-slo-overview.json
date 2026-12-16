@@ -59,11 +59,11 @@
         "x": 0,
         "y": 0,
         "w": 24,
-        "h": 3
+        "h": 4
       },
       "options": {
         "mode": "markdown",
-        "content": "**목표(SLO, 7일 기준)**: 사용자 요청의 **99.5% 성공**(5xx 아님) · **95%가 0.5초 안에** 끝남 (#282, #331)  \n초록 = 목표 지킴 · 주황 = 예산 얼마 안 남음 · 빨강 = 목표 넘김.  /health · /metrics · /internal 요청은 세지 않습니다. 자세한 그래프는 「IdeaConnection 서비스」 대시보드."
+        "content": "**목표(SLO, 7일 기준)**: 사용자 요청의 **99.5% 성공**(5xx 아님) · **95%가 0.5초 안에** 끝남 (#282, #331)  \n초록 = 목표 지킴 · 주황 = 예산 얼마 안 남음 · 빨강 = 목표 넘김.  /health · /metrics · /internal 요청은 세지 않습니다. 자세한 그래프는 「IdeaConnection 서비스」 대시보드.  \n**dev 값에는 일부러 넣은 장애 시험과 부하 테스트가 포함됩니다.** 그래서 전체는 초록이어도 시험한 서비스의 예산은 0% 아래(빨강)일 수 있습니다."
       }
     },
     {
@@ -77,7 +77,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 3,
+        "y": 4,
         "w": 6,
         "h": 5
       },
@@ -139,7 +139,7 @@
       },
       "gridPos": {
         "x": 6,
-        "y": 3,
+        "y": 4,
         "w": 6,
         "h": 5
       },
@@ -194,14 +194,14 @@
       "id": 4,
       "type": "stat",
       "title": "지금 울리는 경보",
-      "description": "IdeaConnection 경보 중 지금 울리고 있는 개수 (소진 속도 · 서비스 다운 · 느린 요청 등).",
+      "description": "IdeaConnection 경보 중 지금 울리고 있는 개수 (소진 속도 · 서비스 다운 · 느린 요청 · cp 메모리 등). cp 메모리 경보는 monitoring 네임스페이스로 울려서 같이 셉니다.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
       },
       "gridPos": {
         "x": 12,
-        "y": 3,
+        "y": 4,
         "w": 6,
         "h": 5
       },
@@ -246,7 +246,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "count(ALERTS{alertstate=\"firing\", alertname=~\"IdeaConnection.*\", namespace=\"$namespace\"}) or vector(0)",
+          "expr": "count(ALERTS{alertstate=\"firing\", alertname=~\"IdeaConnection.*\", namespace=~\"$namespace|monitoring\"}) or vector(0)",
           "legendFormat": "",
           "instant": true
         }
@@ -256,14 +256,14 @@
       "id": 5,
       "type": "stat",
       "title": "가장 적게 남은 예산 (가용성)",
-      "description": "서비스별 남은 가용성 에러 예산 중 가장 적은 값. 0% 아래면 그 서비스가 7일 목표를 넘김.",
+      "description": "서비스별 남은 가용성 에러 예산 중 가장 적은 서비스와 값. 0% 아래면 그 서비스가 7일 목표를 넘김.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
       },
       "gridPos": {
         "x": 18,
-        "y": 3,
+        "y": 4,
         "w": 6,
         "h": 5
       },
@@ -302,7 +302,7 @@
         },
         "colorMode": "background",
         "graphMode": "none",
-        "textMode": "value",
+        "textMode": "value_and_name",
         "justifyMode": "center"
       },
       "targets": [
@@ -312,8 +312,8 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "min(1 - ((sum by (job)(increase(http_server_requests_seconds_count{namespace=\"$namespace\", uri!~\"/health/.*|/metrics|/internal/.*\", status=~\"5..\"}[7d])) or sum by (job)(increase(http_server_requests_seconds_count{namespace=\"$namespace\", uri!~\"/health/.*|/metrics|/internal/.*\"}[7d])) * 0) / (sum by (job)(increase(http_server_requests_seconds_count{namespace=\"$namespace\", uri!~\"/health/.*|/metrics|/internal/.*\"}[7d])) > 0)) / 0.005)",
-          "legendFormat": "",
+          "expr": "bottomk(1, 1 - ((sum by (job)(increase(http_server_requests_seconds_count{namespace=\"$namespace\", uri!~\"/health/.*|/metrics|/internal/.*\", status=~\"5..\"}[7d])) or sum by (job)(increase(http_server_requests_seconds_count{namespace=\"$namespace\", uri!~\"/health/.*|/metrics|/internal/.*\"}[7d])) * 0) / (sum by (job)(increase(http_server_requests_seconds_count{namespace=\"$namespace\", uri!~\"/health/.*|/metrics|/internal/.*\"}[7d])) > 0)) / 0.005)",
+          "legendFormat": "{{job}}",
           "instant": true
         }
       ]
@@ -329,7 +329,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 8,
+        "y": 9,
         "w": 12,
         "h": 7
       },
@@ -394,7 +394,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 8,
+        "y": 9,
         "w": 12,
         "h": 7
       },
@@ -452,14 +452,14 @@
       "id": 8,
       "type": "stat",
       "title": "지금 소진 속도 (가용성, 1시간)",
-      "description": "예산을 쓰는 빠르기. 1 = 7일에 딱 다 씀. 6배 이상 주황(warning), 14.4배 이상 빨강(critical 기준).",
+      "description": "예산을 쓰는 빠르기. 1 = 7일에 딱 다 씀. 6배 이상 주황(warning), 14.4배 이상 빨강(critical 기준). 실제 경보는 5분 · 30분(또는 30분 · 6시간) 두 창과 1시간 50건 이상 조건까지 봐서, 이 칸이 빨강이어도 경보는 0일 수 있습니다.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
       },
       "gridPos": {
         "x": 0,
-        "y": 15,
+        "y": 16,
         "w": 12,
         "h": 6
       },
@@ -518,14 +518,14 @@
       "id": 9,
       "type": "stat",
       "title": "지금 소진 속도 (응답 500ms, 1시간)",
-      "description": "느린 요청(0.5초 넘음) 예산을 쓰는 빠르기. 3배 이상 주황, 6배 이상 빨강(warning 경보 기준).",
+      "description": "느린 요청(0.5초 넘음) 예산을 쓰는 빠르기. 3배 이상 주황, 6배 이상 빨강(warning 경보 기준). 실제 경보는 5분 · 30분(또는 30분 · 6시간) 두 창을 함께 봐서, 이 칸이 빨강이어도 경보는 0일 수 있습니다.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
       },
       "gridPos": {
         "x": 12,
-        "y": 15,
+        "y": 16,
         "w": 12,
         "h": 6
       },
@@ -591,7 +591,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 21,
+        "y": 22,
         "w": 24,
         "h": 6
       },
@@ -612,7 +612,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "ALERTS{alertstate=\"firing\", alertname=~\"IdeaConnection.*\", namespace=\"$namespace\"}",
+          "expr": "ALERTS{alertstate=\"firing\", alertname=~\"IdeaConnection.*\", namespace=~\"$namespace|monitoring\"}",
           "legendFormat": "",
           "instant": true,
           "format": "table"
@@ -633,13 +633,15 @@
               "alertname": "경보",
               "severity": "등급",
               "job": "서비스",
-              "deployment": "배포"
+              "deployment": "배포",
+              "nodename": "노드"
             },
             "indexByName": {
               "alertname": 0,
               "severity": 1,
               "job": 2,
-              "deployment": 3
+              "deployment": 3,
+              "nodename": 4
             }
           }
         }
