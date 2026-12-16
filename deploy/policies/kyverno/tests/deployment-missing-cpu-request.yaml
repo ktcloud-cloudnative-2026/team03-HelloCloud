@@ -1,0 +1,22 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: deployment-missing-cpu-request
+spec:
+  selector:
+    matchLabels:
+      app: deployment-missing-cpu-request
+  template:
+    metadata:
+      labels:
+        app: deployment-missing-cpu-request
+    spec:
+      containers:
+        - name: app
+          image: "nginx:1.28"
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+          resources:
+            limits:
+              memory: 128Mi

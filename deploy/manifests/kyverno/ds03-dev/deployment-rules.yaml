@@ -36,6 +36,6 @@ spec:
       message: "DS-03: latest 태그 또는 태그 생략 금지"
     - expression: >-
         variables.containers.all(c,
-        c.?resources.?limits.?cpu.hasValue() &&
+        c.?resources.?requests.?cpu.hasValue() &&
         c.?resources.?limits.?memory.hasValue())
-      message: "DS-03: CPU와 메모리 한도 필수"
+      message: "DS-03: CPU 요청량과 메모리 한도 필수"

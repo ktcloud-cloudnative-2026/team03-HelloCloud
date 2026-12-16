@@ -69,6 +69,8 @@ spec:
             requests:
               cpu: 25m
               memory: 32Mi
+            limits:
+              memory: 128Mi
   strategy:
     canary:
       stableService: ds04-stable
