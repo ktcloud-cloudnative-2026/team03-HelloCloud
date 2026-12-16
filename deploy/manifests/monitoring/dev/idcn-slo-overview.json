@@ -1,0 +1,649 @@
+{
+  "uid": "idcn-slo-overview",
+  "title": "IdeaConnection SLO 한눈에",
+  "description": "서비스 SLO · 남은 에러 예산 · 소진 속도 · 울리는 경보를 한 화면에 (발표용, dev, #396)",
+  "tags": [
+    "hellocloud",
+    "idcn",
+    "slo"
+  ],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "editable": true,
+  "refresh": "1m",
+  "time": {
+    "from": "now-7d",
+    "to": "now"
+  },
+  "annotations": {
+    "list": []
+  },
+  "templating": {
+    "list": [
+      {
+        "name": "datasource",
+        "label": "데이터 소스",
+        "type": "datasource",
+        "query": "prometheus",
+        "current": {}
+      },
+      {
+        "name": "namespace",
+        "label": "환경",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "${datasource}"
+        },
+        "query": {
+          "query": "label_values(http_server_requests_seconds_count, namespace)",
+          "refId": "namespace"
+        },
+        "definition": "label_values(http_server_requests_seconds_count, namespace)",
+        "refresh": 1,
+        "sort": 1,
+        "current": {
+          "text": "ideaconnection-dev",
+          "value": "ideaconnection-dev"
+        },
+        "regex": "/ideaconnection-dev/"
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "text",
+      "title": "",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 3
+      },
+      "options": {
+        "mode": "markdown",
+        "content": "**목표(SLO, 7일 기준)**: 사용자 요청의 **99.5% 성공**(5xx 아님) · **95%가 0.5초 안에** 끝남 (#282, #331)  \n초록 = 목표 지킴 · 주황 = 예산 얼마 안 남음 · 빨강 = 목표 넘김.  /health · /metrics · /internal 요청은 세지 않습니다. 자세한 그래프는 「IdeaConnection 서비스」 대시보드."
+      }
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "전체 성공률 (7일)",
+      "description": "서비스 전체 사용자 요청 중 5xx가 아닌 비율. 목표 99.5%.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 3,
+        "w": 6,
+        "h": 5
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "decimals": 2,
+          "noValue": "요청 없음",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 0.995
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "center"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "1 - (sum(increase(http_server_requests_seconds_count{namespace=\"$namespace\", uri!~\"/health/.*|/metrics|/internal/.*\", status=~\"5..\"}[7d])) or vector(0)) / (sum(increase(http_server_requests_seconds_count{namespace=\"$namespace\", uri!~\"/health/.*|/metrics|/internal/.*\"}[7d])) > 0)",
+          "legendFormat": "",
+          "instant": true
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "0.5초 안에 끝난 비율 (7일)",
+      "description": "0.5초 구간이 있는 서비스(Spring)의 사용자 요청 중 0.5초 안에 끝난 비율. 목표 95%.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 6,
+        "y": 3,
+        "w": 6,
+        "h": 5
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "decimals": 2,
+          "noValue": "요청 없음",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 0.95
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "center"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum(increase(http_server_requests_seconds_bucket{namespace=\"$namespace\", uri!~\"/health/.*|/metrics|/internal/.*\", le=\"0.5\"}[7d])) / (sum(increase(http_server_requests_seconds_bucket{namespace=\"$namespace\", uri!~\"/health/.*|/metrics|/internal/.*\", le=\"+Inf\"}[7d]) and ignoring(le) increase(http_server_requests_seconds_bucket{namespace=\"$namespace\", uri!~\"/health/.*|/metrics|/internal/.*\", le=\"0.5\"}[7d])) > 0)",
+          "legendFormat": "",
+          "instant": true
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "지금 울리는 경보",
+      "description": "IdeaConnection 경보 중 지금 울리고 있는 개수 (소진 속도 · 서비스 다운 · 느린 요청 등).",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 3,
+        "w": 6,
+        "h": 5
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "decimals": 0,
+          "noValue": "0",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "center"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "count(ALERTS{alertstate=\"firing\", alertname=~\"IdeaConnection.*\", namespace=\"$namespace\"}) or vector(0)",
+          "legendFormat": "",
+          "instant": true
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "type": "stat",
+      "title": "가장 적게 남은 예산 (가용성)",
+      "description": "서비스별 남은 가용성 에러 예산 중 가장 적은 값. 0% 아래면 그 서비스가 7일 목표를 넘김.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 18,
+        "y": 3,
+        "w": 6,
+        "h": 5
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "decimals": 1,
+          "noValue": "요청 없음",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 0
+              },
+              {
+                "color": "green",
+                "value": 0.25
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "center"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "min(1 - ((sum by (job)(increase(http_server_requests_seconds_count{namespace=\"$namespace\", uri!~\"/health/.*|/metrics|/internal/.*\", status=~\"5..\"}[7d])) or sum by (job)(increase(http_server_requests_seconds_count{namespace=\"$namespace\", uri!~\"/health/.*|/metrics|/internal/.*\"}[7d])) * 0) / (sum by (job)(increase(http_server_requests_seconds_count{namespace=\"$namespace\", uri!~\"/health/.*|/metrics|/internal/.*\"}[7d])) > 0)) / 0.005)",
+          "legendFormat": "",
+          "instant": true
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "type": "stat",
+      "title": "남은 에러 예산 (7일, 가용성)",
+      "description": "가용성 SLO 99.5% → 7일 동안 5xx를 0.5%까지 허용. 그중 얼마나 남았는지(100% = 한 번도 안 씀, 0% 아래 = 목표 넘김). 사용자 요청만 셉니다(/health · /metrics · /internal 제외, #298). 요청이 없으면 '요청 없음'.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 8,
+        "w": 12,
+        "h": 7
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "decimals": 1,
+          "noValue": "요청 없음",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 0
+              },
+              {
+                "color": "green",
+                "value": 0.25
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "value_and_name"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "1 - ((sum by (job)(increase(http_server_requests_seconds_count{namespace=\"$namespace\", uri!~\"/health/.*|/metrics|/internal/.*\", status=~\"5..\"}[7d])) or sum by (job)(increase(http_server_requests_seconds_count{namespace=\"$namespace\", uri!~\"/health/.*|/metrics|/internal/.*\"}[7d])) * 0) / (sum by (job)(increase(http_server_requests_seconds_count{namespace=\"$namespace\", uri!~\"/health/.*|/metrics|/internal/.*\"}[7d])) > 0)) / 0.005",
+          "legendFormat": "{{job}}",
+          "instant": true
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "type": "stat",
+      "title": "남은 에러 예산 (7일, 응답 500ms)",
+      "description": "응답 SLO p95 500ms → 7일 동안 500ms 넘는 요청을 5%까지 허용. 0.5초 구간이 있는 요청만 셈(0.5초 구간이 생긴 뒤 7일 동안은 7일보다 짧은 구간. dev Spring은 12/14 #352 → 12/21, prod는 0.5초 구간 이미지를 올린 날부터. 0.5초 구간이 없는 이미지의 서비스는 안 보임). 사용자 요청만 셉니다(/health · /metrics · /internal 제외, #298). 요청이 없으면 '요청 없음'.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 8,
+        "w": 12,
+        "h": 7
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "decimals": 1,
+          "noValue": "요청 없음",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 0
+              },
+              {
+                "color": "green",
+                "value": 0.25
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "value_and_name"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "1 - (1 - sum by (job)(increase(http_server_requests_seconds_bucket{namespace=\"$namespace\", uri!~\"/health/.*|/metrics|/internal/.*\", le=\"0.5\"}[7d])) / (sum by (job)(increase(http_server_requests_seconds_bucket{namespace=\"$namespace\", uri!~\"/health/.*|/metrics|/internal/.*\", le=\"+Inf\"}[7d]) and ignoring(le) increase(http_server_requests_seconds_bucket{namespace=\"$namespace\", uri!~\"/health/.*|/metrics|/internal/.*\", le=\"0.5\"}[7d])) > 0)) / 0.05",
+          "legendFormat": "{{job}}",
+          "instant": true
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "type": "stat",
+      "title": "지금 소진 속도 (가용성, 1시간)",
+      "description": "예산을 쓰는 빠르기. 1 = 7일에 딱 다 씀. 6배 이상 주황(warning), 14.4배 이상 빨강(critical 기준).",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 15,
+        "w": 12,
+        "h": 6
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "decimals": 1,
+          "noValue": "요청 없음",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 6
+              },
+              {
+                "color": "red",
+                "value": 14.4
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "value_and_name",
+        "justifyMode": "center"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "namespace_job:idcn_error_ratio:rate1h{namespace=\"$namespace\"} / 0.005 >= 0",
+          "legendFormat": "{{job}}",
+          "instant": true
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "type": "stat",
+      "title": "지금 소진 속도 (응답 500ms, 1시간)",
+      "description": "느린 요청(0.5초 넘음) 예산을 쓰는 빠르기. 3배 이상 주황, 6배 이상 빨강(warning 경보 기준).",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 15,
+        "w": 12,
+        "h": 6
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "decimals": 1,
+          "noValue": "요청 없음",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 3
+              },
+              {
+                "color": "red",
+                "value": 6
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "value_and_name",
+        "justifyMode": "center"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "namespace_job:idcn_slow_ratio:rate1h{namespace=\"$namespace\"} / 0.05 >= 0",
+          "legendFormat": "{{job}}",
+          "instant": true
+        }
+      ]
+    },
+    {
+      "id": 10,
+      "type": "table",
+      "title": "울리는 경보 목록",
+      "description": "지금 울리는 IdeaConnection 경보. 비어 있으면 정상.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 21,
+        "w": 24,
+        "h": 6
+      },
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "울리는 경보 없음"
+        },
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "ALERTS{alertstate=\"firing\", alertname=~\"IdeaConnection.*\", namespace=\"$namespace\"}",
+          "legendFormat": "",
+          "instant": true,
+          "format": "table"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true,
+              "Value": true,
+              "__name__": true,
+              "alertstate": true,
+              "namespace": true
+            },
+            "renameByName": {
+              "alertname": "경보",
+              "severity": "등급",
+              "job": "서비스",
+              "deployment": "배포"
+            },
+            "indexByName": {
+              "alertname": 0,
+              "severity": 1,
+              "job": 2,
+              "deployment": 3
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
