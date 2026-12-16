@@ -6,19 +6,16 @@ user API는 [기본 프로젝트 user API](../../api/user.md)를 그대로 따�
 
 | 주소 | 호출하는 곳 | 하는 일 | 성공 | 에러 | 요구사항 |
 |---|---|---|---|---|---|
-| `POST /internal/users/emails` | notification | 사용자 ID 목록을 받아 이메일 목록을 돌려줌 | 200 | | US-17, US-18 |
+| `GET /internal/users/orgs/{orgId}/notification-recipients/{userId}` | notification | 수신자가 조직 멤버인지와 이메일을 돌려줌 | 200 | 403 | US-17, US-18 |
 | `PUT /api/users/me/avatar` | 본인 | (선택) 프로필 사진 올리기, 256px로 줄여 저장 | 200 | 400, 413 | US-29 |
 | `GET /api/users/{id}/avatar?orgId=` | 같은 조직 멤버 | (선택) 프로필 사진 조회 | 200 | 403, 404 | US-29 |
 
-`POST /internal/users/emails`
+`GET /internal/users/orgs/{orgId}/notification-recipients/{userId}`
 
 ```json
-{ "userIds": ["3f2c8e1a-...", "9b1d..."] }
+{ "member": true, "email": "a@example.com" }
 ```
 
-```json
-{ "items": [{ "userId": "3f2c8e1a-...", "email": "a@example.com" }] }
-```
-
-- 로그인 사용자가 없는 호출이라 토큰 대신 메시 허용 정책으로 notification만 받습니다.
+- 멤버가 아니면 `{ "member": false, "email": null }`을 돌려줍니다.
+- 로그인 사용자가 없는 호출이라 로그인 토큰 대신 전용 토큰(`X-Notification-Token`)을 확인하고, 틀리면 403입니다. dev에서는 메시 허용 정책으로도 notification만 받습니다.
 - 프로필 사진은 포함 여부를 #293에서 정합니다.

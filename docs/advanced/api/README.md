@@ -131,7 +131,7 @@ Problem Details(`application/problem+json`) 형식을 쓰고, 화면에서 오�
 |---|---|---|---|---|---|
 | 1 | 조직 서비스 전부 → user | `GET /internal/users/orgs/{orgId}/members/{userId}` | 소속 확인 | 토큰 전달 | US-04, US-05 |
 | 2 | chat → board | `POST /internal/boards/{boardId}/cards` | 메시지를 칸반 카드로 | 토큰 전달 | US-09 |
-| 3 | notification → user | `GET /internal/users/orgs/{orgId}/members/{userId}`, `POST /internal/users/emails` | 수신자 확인, 이메일 주소 찾기 | 토큰 전달 / 서비스 신원 | US-17, US-18 |
+| 3 | notification → user | `GET /internal/users/orgs/{orgId}/members/{userId}`, `GET /internal/users/orgs/{orgId}/notification-recipients/{userId}` | 수신자 확인, 이메일 주소 찾기 | 토큰 전달 / 서비스 신원 + 전용 토큰 | US-17, US-18 |
 | 4 | notification → chat | `POST /internal/chat/channels/{channelId}/system-messages` | 장애 알림을 채널로 | 서비스 신원 | US-19 |
 | 5 | Alertmanager → notification | `POST /internal/notifications/alertmanager` | 장애 알림 수신 | 서비스 신원 | US-19 |
 | 6 | LiveKit → meeting | `POST /internal/meetings/livekit-webhook` | 회의 종료 · 음성 저장 완료 | LiveKit 서명 | US-24 |
