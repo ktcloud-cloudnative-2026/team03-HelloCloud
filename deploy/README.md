@@ -171,6 +171,72 @@ Gateway의 `Accepted`·`Programmed`, 세 Route의 `Accepted`·`ResolvedRefs`가
    `enableServiceLinks: false`를 유지합니다. 외부 통화, Redis 연결과 Egress 녹음,
    meeting-service 웹훅 및 전사 검증은 #346에서 진행합니다.
 
+## 운영 화상회의 준비 (#290)
+
+기존 운영 사이트와 같은 호스트를 사용합니다. 웹은 HTTPS, 신호는
+`wss://ideaconnection.jpexstudio.com/rtc`를 거칩니다. 미디어는 전달받은 고정 공인 IPv4의
+UDP 7882와 TCP 7881을 각각 `t4-prod-w1`의 같은 포트로 전달해야 합니다.
+공인 IP가 필요한 곳은 LiveKit의 ICE 후보입니다. Cloudflare 주소나 내부 IP를 넣지 않습니다.
+관리 API 7880은 ClusterIP로만 사용합니다. 녹음과 전사는 비활성 상태입니다.
+
+1. 운영 PostgreSQL에 회의 전용 DB와 계정을 준비합니다. 앱이 처음 기동할 때
+   테이블을 생성하므로 전용 스키마에 생성 권한이 필요합니다. dev 계정과 키를 재사용하지 않습니다.
+2. 운영 컨텍스트와 노드 주소, 승인된 포트 전달을 확인합니다. 다음 값은 Git 밖에서 관리합니다.
+   운영 리소스 생성 승인 후 Bash에서 **없는 리소스만** 생성합니다. 기존 키는 덮어쓰지 않습니다.
+
+   ```bash
+   (
+     set -euo pipefail
+     set +x
+     ns=ideaconnection-prod
+     kubectl get node t4-prod-w1 -o wide
+     kubectl get namespace "$ns" >/dev/null
+     existing=$(kubectl -n "$ns" get configmap livekit-network --ignore-not-found -o name)
+     if [[ -z $existing ]]; then
+       read -rp '전달받은 공인 IPv4: ' ip
+       python3 -c 'import ipaddress,sys; a=ipaddress.IPv4Address(sys.argv[1]); sys.exit(not a.is_global or a.is_multicast)' "$ip"
+       kubectl -n "$ns" create configmap livekit-network --from-literal=PUBLIC_IP="$ip"
+     fi
+     existing=$(kubectl -n "$ns" get secret livekit-keys --ignore-not-found -o name)
+     if [[ -z $existing ]]; then
+       key=$(openssl rand -hex 12)
+       secret=$(openssl rand -hex 32)
+       printf '%s: %s' "$key" "$secret" |
+         kubectl -n "$ns" create secret generic livekit-keys --from-file=LIVEKIT_KEYS=/dev/stdin
+     fi
+     existing=$(kubectl -n "$ns" get secret meeting-service-env --ignore-not-found -o name)
+     if [[ -z $existing ]]; then
+       read -rsp '운영 회의 DB 접속 URI (postgresql://): ' db
+       printf '\n'
+       [[ $db == postgresql://* ]]
+       printf '%s' "$db" |
+         kubectl -n "$ns" create secret generic meeting-service-env --from-file=DB_URL=/dev/stdin
+     fi
+   )
+   ```
+
+3. 승인 후 main의 `deploy/`에서 아래 순서로 등록합니다. 두 HTTPRoute는
+   `livekit-prod` 앱이 관리합니다. `gateway-prod`에는 중복 등록하지 않습니다.
+
+   ```bash
+   kubectl apply -f argocd/services/meeting-service-prod.yaml
+   # Argo CD가 Deployment를 생성한 후 실행
+   kubectl -n ideaconnection-prod rollout status deployment/meeting-service --timeout=120s
+   kubectl apply -f argocd/platform/livekit-prod.yaml
+   # LiveKit이 Ready가 되면 회의 경로 두 개가 동기화됩니다.
+   kubectl -n ideaconnection-prod rollout status deployment/livekit --timeout=120s
+   kubectl -n ideaconnection-prod get httproute livekit-route meeting-service-route -o yaml
+   ```
+
+4. 두 경로의 Accepted 및 ResolvedRefs, 미인증 회의 API의 401, 실제 입장권 발급과
+   외부 두 단말의 양방향 통화를 확인합니다. 메뉴 노출 전에는 승인된 시험용 웹에서 검증합니다.
+   선택된 ICE 후보와 실제 송수신량을 확인하고 TCP와 UDP 결과를 구분합니다.
+5. 메뉴 변경이 포함된 웹 이미지를 dev에서 검증한 뒤 운영 태그를 승격하고
+   `values/web/values-prod.yaml`에서 `meetingMenuEnabled: true`로 켭니다.
+   HTTPS에서 `/features/meetings.json`이 JSON 불리언 `true`일 때만 메뉴가 보입니다.
+   이 플래그는 UI만 제어합니다. 운영 경로를 회수할 때는 HTTPRoute도 별도로 정리합니다.
+   자동 prune이 꺼져 있으므로 Git에서 제거한 것만으로 경로가 사라지지 않습니다.
+
 ## 공통 Spring 차트 로컬 검증
 
 현재 `charts/spring-service/`에는 Deployment와 내부 접속용 Service가 있으며,

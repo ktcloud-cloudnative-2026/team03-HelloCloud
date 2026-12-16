@@ -1,0 +1,21 @@
+replicaCount: 1
+image:
+  tag: "a290acf"
+serviceAccount:
+  create: true
+extraEnv:
+  - name: OIDC_ALLOWED_CLIENTS
+    value: hellocloud-web
+  - name: OIDC_ISSUER_URI
+    value: https://ideaconnection.jpexstudio.com/realms/hellocloud
+  - name: LIVEKIT_API_URL
+    value: http://livekit:7880
+  - name: LIVEKIT_PUBLIC_URL
+    value: wss://ideaconnection.jpexstudio.com
+  - name: LIVEKIT_KEY_PAIR
+    valueFrom:
+      secretKeyRef:
+        name: livekit-keys
+        key: LIVEKIT_KEYS
+  - name: MEETING_RECORDING_ENABLED
+    value: "false"
