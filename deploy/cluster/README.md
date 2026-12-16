@@ -938,6 +938,25 @@ Secret의 존재 여부만 확인하고 실제 웹후크 URL은 출력하지 않
 Secret은 클러스터에 별도로 생성하며 GitOps 배포 대상에
 실제 웹후크 URL을 포함하지 않습니다.
 
+
+## Alertmanager 예비 메일 Secret (dev)
+
+Discord 대신 받을 예비 경로(#391)로 공용 Gmail `hellocloud.alerts@gmail.com`을 씁니다. Alertmanager가 Gmail로 메일을 보내려면 이 계정의 **앱 비밀번호**(2단계 인증을 켠 뒤 만드는 16자리)가 필요합니다. 계정 비밀번호와 앱 비밀번호는 Git · 문서 · 채팅에 남기지 않습니다. 계정 관리: 김기선(12/16 팀 결정).
+
+dev 클러스터 control plane에서 실행합니다. 화면 공유 중에는 실행하지 않습니다.
+
+```bash
+read -r -s -p "Gmail 앱 비밀번호(16자리, 띄어쓰기 없이): " APP_PASSWORD
+echo
+printf '%s' "$APP_PASSWORD" |
+  kubectl -n monitoring create secret generic ideaconnection-alert-email --from-file=password=/dev/stdin
+unset APP_PASSWORD
+```
+
+확인은 이름만 봅니다: `kubectl -n monitoring get secret ideaconnection-alert-email`. 앱 비밀번호를 바꿨으면 Secret을 지우고 같은 방법으로 다시 만듭니다(확인받고).
+
+관련 설정: `deploy/manifests/monitoring/dev/ideaconnection-email.yaml`, 설명은 `docs/observability.md` "Alertmanager → 예비 메일".
+
 ## Alertmanager 앱 채팅 웹훅 (dev)
 
 dev의 critical 경보(`IdeaConnectionErrorBudgetBurnCritical`, `IdeaConnectionServiceDown`)는 앱의 지정 채팅 채널에도 전송합니다.

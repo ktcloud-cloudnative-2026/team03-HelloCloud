@@ -397,17 +397,18 @@ k6 수신 결과까지 함께 확인해 서로 다른 파드 간 메시지 100�
 ## 4. 알림 기준
 | 조건 | 받는 사람 | 대응 문서(런북) |
 |---|---|---|
-| (dev) 사용자 요청 5xx 비율이 5분 · 30분 모두 7.2% 초과, 1시간 50건 이상 (`IdeaConnectionErrorBudgetBurnCritical`, critical) | Discord #alertmanager-관리 · 앱 채팅 | [HTTP 5xx 경보 대응](runbook.md#http-5xx-에러율-경보-대응) |
+| (dev) 사용자 요청 5xx 비율이 5분 · 30분 모두 7.2% 초과, 1시간 50건 이상 (`IdeaConnectionErrorBudgetBurnCritical`, critical) | Discord #alertmanager-관리 · 앱 채팅 · 예비 메일 | [HTTP 5xx 경보 대응](runbook.md#http-5xx-에러율-경보-대응) |
 | (dev) 사용자 요청 5xx 비율이 30분 · 6시간 모두 3% 초과, 1시간 50건 이상 (`IdeaConnectionErrorBudgetBurnWarning`, warning) | Discord #alertmanager-관리 | 같음 |
 | (dev) 1시간 50건 미만일 때 사용자 요청 5xx가 10분 동안 5건 이상 (`IdeaConnectionErrorsLowTraffic`, warning) | Discord #alertmanager-관리 | 같음 |
-| (dev) 앱 Deployment의 준비된 파드가 1분 넘게 0개 (`IdeaConnectionServiceDown`, critical) | Discord #alertmanager-관리 · 앱 채팅 | 파드 이벤트 · 로그 확인, 같은 런북 |
+| (dev) 앱 Deployment의 준비된 파드가 1분 넘게 0개 (`IdeaConnectionServiceDown`, critical) | Discord #alertmanager-관리 · 앱 채팅 · 예비 메일 | 파드 이벤트 · 로그 확인, 같은 런북 |
 | (dev) 사용자 요청 중 500ms 넘은 비율이 5분 · 30분 모두 30% 초과, 1시간 50건 이상 (`IdeaConnectionLatencyBudgetBurnFast`, warning) | Discord #alertmanager-관리 | 느린 경로 · DB · 호출 대상 지연 확인 |
 | (dev) 사용자 요청 중 500ms 넘은 비율이 30분 · 6시간 모두 15% 초과, 1시간 50건 이상 (`IdeaConnectionLatencyBudgetBurnSlow`, warning) | Discord #alertmanager-관리 | 같음 |
 | (prod) HTTP 5xx 에러율 5% 초과가 5분 지속 (`IdeaConnectionHighErrorRate`, ⑧ 리허설 뒤 위 dev 경보로 바꿈) | Discord #alertmanager-관리 | [HTTP 5xx 경보 대응](runbook.md#http-5xx-에러율-경보-대응) |
 | 내부 호출(`/internal`) 5xx가 10분 동안 5건 이상 (`IdeaConnectionInternalErrors`) | Discord #alertmanager-관리 | 해당 서비스 로그 · 호출한 쪽(예약 알림, 경보 웹훅 등) 확인 |
-| dev cp 남은 메모리 500Mi 미만이 3분 지속 (`IdeaConnectionControlPlaneMemoryLow`) | Discord #alertmanager-관리 | cp에서 VS Code 원격 접속 · 빌드 중단, API 서버 메모리 확인 |
-| (dev) DB VM의 Redis · MySQL · MongoDB 중 하나가 1분 넘게 연결 안 됨 (`IdeaConnectionDatabaseDown`, critical) | Discord #alertmanager-관리 | [Redis가 멈춤](runbook.md#redis가-멈춤--새-메시지가-실시간으로-안-옴) · [MongoDB가 멈춤](runbook.md#mongodb가-멈춤--채팅-메시지를-저장--조회하지-못함) · [user 서비스가 멈춤](runbook.md#user-서비스가-멈춤--조직-api가-503)(MySQL) |
+| dev cp 남은 메모리 500Mi 미만이 3분 지속 (`IdeaConnectionControlPlaneMemoryLow`) | Discord #alertmanager-관리 · 예비 메일 | cp에서 VS Code 원격 접속 · 빌드 중단, API 서버 메모리 확인 |
+| (dev) DB VM의 Redis · MySQL · MongoDB 중 하나가 1분 넘게 연결 안 됨 (`IdeaConnectionDatabaseDown`, critical) | Discord #alertmanager-관리 · 예비 메일 | [Redis가 멈춤](runbook.md#redis가-멈춤--새-메시지가-실시간으로-안-옴) · [MongoDB가 멈춤](runbook.md#mongodb가-멈춤--채팅-메시지를-저장--조회하지-못함) · [user 서비스가 멈춤](runbook.md#user-서비스가-멈춤--조직-api가-503)(MySQL) |
 | (dev) DB VM exporter에 2분 넘게 접속 안 됨 (`IdeaConnectionDatabaseScrapeDown`, warning). 여러 개가 함께 울리면 DB VM 전체가 꺼졌을 수 있음 | Discord #alertmanager-관리 | DB VM 상태 · exporter 컨테이너 확인(bastion 경유) |
+| (dev) Alertmanager가 최근 10분 동안 Discord · 앱 채팅 · 메일 중 하나로 경보를 못 보냄 (`IdeaConnectionAlertDeliveryFailed`, critical) | Discord #alertmanager-관리 · 예비 메일 | 받는 쪽(Discord 웹후크 · notification · Gmail 앱 비밀번호) 상태, Alertmanager 로그 |
 | 기본 경보: 파드 반복 재시작(`KubePodCrashLooping`) · 파드 수 미달(`KubeDeploymentReplicasMismatch`) · 파드 15분 넘게 준비 안 됨(`KubePodNotReady`) · 지표 수집 끊김(`TargetDown`) | Discord #alertmanager-관리 | 파드 이벤트 · 로그 확인 (dev. TargetDown만 meeting · document 제외) |
 
 ### HTTP 5xx 에러율 경보 (#132, 지금은 prod만)
@@ -432,7 +433,7 @@ dev는 12/15 에러 예산 소진 속도 경보로 바꿨습니다([8장 경보]
 - 알림 대상 경보(dev): `IdeaConnectionErrorBudgetBurnCritical`, `IdeaConnectionErrorBudgetBurnWarning`, `IdeaConnectionErrorsLowTraffic`,
   `IdeaConnectionServiceDown`, `IdeaConnectionLatencyBudgetBurnFast`, `IdeaConnectionLatencyBudgetBurnSlow`,
   `IdeaConnectionInternalErrors`, `IdeaConnectionControlPlaneMemoryLow`, `IdeaConnectionDatabaseDown`,
-  `IdeaConnectionDatabaseScrapeDown`, `KubePodCrashLooping`,
+  `IdeaConnectionDatabaseScrapeDown`, `IdeaConnectionAlertDeliveryFailed`, `KubePodCrashLooping`,
   `KubeDeploymentReplicasMismatch`, `KubePodNotReady`, `TargetDown`. meeting · document는 지표 주소가 없어 TargetDown이
   계속 울려서, 지표가 생길 때까지 그 두 서비스의 TargetDown만 뺀다(#327)
 - 메시지에는 `summary`와 함께 대상 이름이 든 `description`을 보낸다. 줄마다 앞에 등급(`[critical]` · `[warning]`)을 붙인다(dev · prod, #391)
@@ -449,6 +450,15 @@ dev는 12/15 에러 예산 소진 속도 경보로 바꿨습니다([8장 경보]
 Discord 웹후크 URL은 Git에 저장하지 않는다.
 새 클러스터에서는 웹후크 Secret을 별도로 생성해야 한다.
 설정 변경 후 Argo CD 동기화 및 실제 Alertmanager 라우팅을 확인한다.
+
+### Alertmanager → 예비 메일 (dev, #391)
+
+- 설정 파일: `deploy/manifests/monitoring/dev/ideaconnection-email.yaml`
+- Discord가 고장 나거나 Discord로 못 보낼 때를 대비한 예비 경로다. 받는 곳은 공용 Gmail `hellocloud.alerts@gmail.com`(12/16 팀 결정, 김기선 관리)
+- 메일로도 보내는 경보: `IdeaConnectionErrorBudgetBurnCritical`, `IdeaConnectionServiceDown`, `IdeaConnectionControlPlaneMemoryLow`, `IdeaConnectionDatabaseDown`, `IdeaConnectionAlertDeliveryFailed`. Discord에는 그대로 간다
+- 보내는 길: Gmail SMTP(`smtp.gmail.com:587`, TLS). 앱 비밀번호는 Secret `monitoring/ideaconnection-alert-email`(키 `password`)에만 있다. 만드는 법은 `deploy/cluster/README.md`
+- `IdeaConnectionAlertDeliveryFailed`: 최근 10분 동안 Discord · 앱 채팅(webhook) · 메일 중 하나로 못 보내면 울린다. 메일 실패는 메일로 다시 보내지 않고 Discord로만 받는다(#339와 같은 고리 방지)
+- dev Alertmanager 파드에서 `smtp.gmail.com:587`로 나가는 것을 12/16에 확인했다. NetworkPolicy를 걸 때 이 길을 열어 둬야 한다(#334)
 
 ### Alertmanager → 앱 채팅 (dev, US-19)
 
