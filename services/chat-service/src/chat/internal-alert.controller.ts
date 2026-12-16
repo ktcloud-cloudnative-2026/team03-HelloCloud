@@ -1,8 +1,21 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
-import { BadRequestException, Body, Controller, ForbiddenException, Headers, Param, Post } from '@nestjs/common';
+import {
+  BadRequestException, Body, CanActivate, Controller, ExecutionContext, ForbiddenException, Headers,
+  NotFoundException, Param, Post, UseGuards,
+} from '@nestjs/common';
 import { ChatService } from './chat.service';
 
+// Express는 /INTERNAL도 같은 주소로 받지만 메시 정책은 소문자 /internal만 막으므로, 정확한 주소만 받는다(NS-03)
+class ExactInternalPathGuard implements CanActivate {
+  canActivate(context: ExecutionContext): boolean {
+    const { originalUrl } = context.switchToHttp().getRequest<{ originalUrl: string }>();
+    if (!originalUrl.startsWith('/internal/')) throw new NotFoundException();
+    return true;
+  }
+}
+
 @Controller('internal/chat')
+@UseGuards(ExactInternalPathGuard)
 export class InternalAlertController {
   constructor(private readonly chat: ChatService) {}
 
