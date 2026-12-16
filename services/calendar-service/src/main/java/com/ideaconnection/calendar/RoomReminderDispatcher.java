@@ -3,6 +3,8 @@ package com.ideaconnection.calendar;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -10,10 +12,14 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
 
 @Service
 class RoomReminderDispatcher {
+  private static final Logger log = LoggerFactory.getLogger(RoomReminderDispatcher.class);
   private static final ZoneId KOREA = ZoneId.of("Asia/Seoul");
+  private static final int RETRY_SECONDS = 15;
+
   private final JdbcClient db;
   private final RestClient client;
   private final boolean enabled;
@@ -63,13 +69,23 @@ class RoomReminderDispatcher {
             entry.title(),
             entry.room(),
             entry.startsAt().atZone(KOREA).toOffsetDateTime());
-    client
-        .post()
-        .uri("/internal/notifications/reservation-reminders")
-        .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
-        .body(reminder)
-        .retrieve()
-        .toBodilessEntity();
+    try {
+      client
+          .post()
+          .uri("/internal/notifications/reservation-reminders")
+          .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+          .body(reminder)
+          .retrieve()
+          .toBodilessEntity();
+    } catch (RestClientException failure) {
+      // 시각을 미루지 않으면 이 예약이 계속 맨 앞에 남아 뒤의 알림을 막는다
+      log.warn("회의 알림 전달 실패, {}초 뒤 다시 시도: 예약 {}", RETRY_SECONDS, entry.id(), failure);
+      db.sql("update team_calendar_entries set remind_at = ? where id = ?")
+          .param(LocalDateTime.now(KOREA).plusSeconds(RETRY_SECONDS))
+          .param(entry.id())
+          .update();
+      return;
+    }
     db.sql("update team_calendar_entries set remind_at = null where id = ?")
         .param(entry.id())
         .update();
