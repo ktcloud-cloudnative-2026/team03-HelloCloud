@@ -11,6 +11,21 @@ export function lastSeq(messages) {
   return messages.length ? messages[messages.length - 1].seq : 0
 }
 
+const GAP_WINDOW = 100
+
+// 다시 연결했을 때 어디부터 받을지. 끊긴 동안 내가 보낸 메시지는 HTTP 응답으로 화면에 들어와
+// 마지막 seq 앞에 놓친 메시지가 남을 수 있으므로, 번호가 처음 빈 곳부터 받는다.
+// 저장 실패로 영구히 빈 번호도 있어, 너무 앞에서 시작하지 않게 최근 메시지에서만 찾는다.
+export function resumeSeq(messages) {
+  const start = Math.max(0, messages.length - GAP_WINDOW)
+  let previous = start > 0 ? messages[start - 1].seq : 0
+  for (const { seq } of messages.slice(start)) {
+    if (seq > previous + 1) return previous
+    previous = seq
+  }
+  return previous
+}
+
 // 멤버 목록은 조직을 고를 때 한 번 받는다. 그 뒤 초대받아 들어온 사람이 보낸 메시지는
 // 이름을 모르므로 골라내 멤버 목록을 다시 받게 한다. 같은 사람으로 여러 번 부르지 않게 asked는 뺀다
 export function unknownSenders(messages, names, myId, asked) {
