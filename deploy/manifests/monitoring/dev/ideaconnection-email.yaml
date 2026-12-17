@@ -1,0 +1,44 @@
+apiVersion: monitoring.coreos.com/v1alpha1
+kind: AlertmanagerConfig
+metadata:
+  name: ideaconnection-email
+  namespace: monitoring
+  labels:
+    app.kubernetes.io/part-of: ideaconnection
+spec:
+  # Discord가 고장 나거나 Discord로 못 보낼 때를 대비한 예비 경로(#391, 12/16 팀 결정: 공용 Gmail).
+  # 사람이 바로 움직여야 하는 critical과 "경보 전달 실패"만 메일로도 보낸다. Discord 경로는 그대로 둔다
+  route:
+    receiver: ideaconnection-email
+    continue: true
+    matchers:
+      - name: namespace
+        matchType: "=~"
+        value: "monitoring|ideaconnection-dev"
+      - name: alertname
+        matchType: "=~"
+        value: "IdeaConnectionErrorBudgetBurnCritical|IdeaConnectionServiceDown|IdeaConnectionControlPlaneMemoryLow|IdeaConnectionDatabaseDown|IdeaConnectionAlertDeliveryFailed"
+      # 메일 보내기 실패를 다시 메일로 보내면 또 실패한다(#339와 같은 고리). 메일 실패는 Discord로만 받는다
+      - name: integration
+        matchType: "!="
+        value: email
+    groupBy: [alertname]
+    groupWait: 30s
+    groupInterval: 5m
+    repeatInterval: 4h
+  receivers:
+    - name: ideaconnection-email
+      emailConfigs:
+        - to: hellocloud.alerts@gmail.com
+          from: hellocloud.alerts@gmail.com
+          smarthost: smtp.gmail.com:587
+          authUsername: hellocloud.alerts@gmail.com
+          # Gmail 앱 비밀번호. Git에 두지 않고 Secret으로만 넣는다(deploy/cluster/README.md)
+          authPassword:
+            name: ideaconnection-alert-email
+            key: password
+          requireTLS: true
+          sendResolved: true
+          headers:
+            - key: Subject
+              value: '[{{ .CommonLabels.severity }}] {{ .Status | toUpper }} - IdeaConnection dev {{ .CommonLabels.alertname }}'

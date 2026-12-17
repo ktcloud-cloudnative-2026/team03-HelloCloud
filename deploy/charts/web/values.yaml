@@ -1,5 +1,6 @@
 replicaCount: 1
 meetingMenuEnabled: false
+collaborationEnabled: false
 
 image:
   repository: ""
