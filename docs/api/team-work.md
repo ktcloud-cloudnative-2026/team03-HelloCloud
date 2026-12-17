@@ -44,6 +44,7 @@ board-service와 calendar-service는 각각 독립 이미지와 Helm 릴리스�
 | 서비스 | dev에서 준비할 설정 |
 |---|---|
 | Calendar | 예약 알림용 공용 토큰과 Google OAuth 클라이언트·HTTPS 콜백·암호화 키 |
+| 회의 소속 확인 | `user-service-env`와 `meeting-service-env`에 같은 `MEETING_MEMBERSHIP_TOKEN`을 설정합니다. |
 | Notification | 전용 MySQL과 OIDC 설정, Calendar와 공유하는 `NOTIFICATION_REMINDER_TOKEN`, Gmail 발송 계정 및 토큰, User와 공유하는 `NOTIFICATION_DIRECTORY_TOKEN`, 장애 채널 ID 및 별도 웹훅 토큰 |
 | Document | 전용 MongoDB와 OIDC 설정, 파드 간 동기화 및 권한 회수 알림용 Redis |
 | Meeting | 전용 PostgreSQL, OIDC 설정, LiveKit API와 브라우저 접속 URL, 서명된 웹훅, Egress, SeaweedFS S3 버킷, Redis |

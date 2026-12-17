@@ -20,8 +20,7 @@ class MeetingMembershipController {
   private final byte[] token;
 
   MeetingMembershipController(
-      OrganizationService organizations,
-      @Value("${MEETING_MEMBERSHIP_TOKEN:}") String token) {
+      OrganizationService organizations, @Value("${MEETING_MEMBERSHIP_TOKEN:}") String token) {
     this.organizations = organizations;
     this.token = token.getBytes(StandardCharsets.UTF_8);
   }
@@ -35,7 +34,8 @@ class MeetingMembershipController {
         || !MessageDigest.isEqual(token, supplied.getBytes(StandardCharsets.UTF_8))) {
       throw new ApiException(HttpStatus.FORBIDDEN, "FORBIDDEN", "회의 소속 조회 권한이 없습니다.");
     }
-    return organizations.membership(orgId, userId)
+    return organizations
+        .membership(orgId, userId)
         .map(role -> new MembershipResponse(true, role))
         .orElse(new MembershipResponse(false, null));
   }

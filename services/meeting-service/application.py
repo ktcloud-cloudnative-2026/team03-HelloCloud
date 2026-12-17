@@ -218,14 +218,19 @@ async def evict_removed_members():
         for room in rooms.rooms:
             try:
                 participants = await livekit.room.list_participants(api.ListParticipantsRequest(room=room.name))
-                for participant in participants.participants:
+            except (api.TwirpError, TimeoutError):
+                logging.getLogger(__name__).warning("Unable to list meeting participants", exc_info=True)
+                continue
+            for participant in participants.participants:
+                if participant.kind != participant.STANDARD:
+                    continue
+                try:
                     if not await active_member(organizations[room.name], participant.identity):
                         await livekit.room.remove_participant(api.RoomParticipantIdentity(
                             room=room.name, identity=participant.identity,
                         ))
-            except (httpx.HTTPError, ValueError, api.TwirpError):
-                logging.getLogger(__name__).warning("Meeting membership reconciliation failed", exc_info=True)
-
+                except (httpx.HTTPError, ValueError, api.TwirpError, TimeoutError):
+                    logging.getLogger(__name__).warning("Meeting membership reconciliation failed", exc_info=True)
 
 async def monitor_membership():
     while True:
