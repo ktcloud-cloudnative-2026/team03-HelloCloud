@@ -265,7 +265,7 @@ prod와 dev는 같은 내부망(10.10.24.0/24)에 노드 3대(control plane 1, �
 | Gateway → web · Keycloak · user · file · chat | HTTP | 경로별로 나눔(/ · /realms · /api/…) |
 | file · chat → user 내부 API | HTTP | 소속 확인 |
 | 앱 pod → DB VM | 3306 · 5432 · 27017 · 6379 | MySQL · PostgreSQL(calendar · meeting) · MongoDB · Redis. 서비스마다 DB 계정 분리 |
-| Prometheus → DB VM | 9100 · 9104 · 9216 · 9121 · 9187(dev) | DB 지표 수집 |
+| Prometheus → DB VM | 9100 · 9104 · 9216 · 9121 · 9187 | DB 지표 수집 |
 | 팀원 PC → bastion → 각 VM | SSH | 관리 접속 |
 
 ### 인증
