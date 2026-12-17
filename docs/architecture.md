@@ -211,7 +211,7 @@ prod와 dev는 같은 내부망(10.10.24.0/24)에 노드 3대(control plane 1, �
 | dev cp | .11 | 쿠버네티스 관리. 앱 pod 없음 |
 | dev w1 | .12 | Gateway 프록시(요청 입구), web · user(HPA 1~2) · file · chat 각 1(user · file · chat에 Istio 사이드카), Loki · Alloy, Prometheus · AlertManager, SeaweedFS master |
 | dev w2 | .13 | chat 1, Keycloak(+Postgres), istiod, Grafana, SeaweedFS(filer · volume · s3), Argo CD 서버 |
-| dev DB VM | .10 | MySQL 8.4, MongoDB 8.0, Redis 8.10. Docker |
+| dev DB VM | .10 | MySQL 8.4, MongoDB 8.0, Redis 8.10, PostgreSQL 18.7(calendar · meeting). Docker |
 
 | 앱 pod | dev | prod | 비고 |
 |---|---|---|---|
@@ -251,7 +251,7 @@ prod와 dev는 같은 내부망(10.10.24.0/24)에 노드 3대(control plane 1, �
 | 구역 | 주소 | 구성 |
 |---|---|---|
 | 팀 내부망 | 10.10.24.0/24 | VM 전부. bastion으로만 접속 |
-| DB VM | .10 (dev) · .20 (prod) | MySQL · MongoDB · Redis (Docker) |
+| DB VM | .10 (dev) · .20 (prod) | MySQL · MongoDB · Redis, dev는 PostgreSQL도 (Docker) |
 | dev 노드 | .11 ~ .13 | cp · w1 · w2 |
 | prod 노드 | .21 ~ .23 | cp · w1 · w2 |
 | dev 입구 VIP | .101 (풀 .100 ~ .127) | MetalLB → Envoy Gateway. 내부망만 |
@@ -265,7 +265,7 @@ prod와 dev는 같은 내부망(10.10.24.0/24)에 노드 3대(control plane 1, �
 | Gateway → web · Keycloak · user · file · chat | HTTP | 경로별로 나눔(/ · /realms · /api/…) |
 | file · chat → user 내부 API | HTTP | 소속 확인 |
 | 앱 pod → DB VM | 3306 · 27017 · 6379 | MySQL · MongoDB · Redis. 서비스마다 DB 계정 분리 |
-| Prometheus → DB VM | 9100 · 9104 · 9216 · 9121 | DB 지표 수집 |
+| Prometheus → DB VM | 9100 · 9104 · 9216 · 9121 · 9187(dev) | DB 지표 수집 |
 | 팀원 PC → bastion → 각 VM | SSH | 관리 접속 |
 
 ### 인증
