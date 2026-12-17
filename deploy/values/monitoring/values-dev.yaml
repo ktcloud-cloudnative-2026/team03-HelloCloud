@@ -24,6 +24,12 @@ prometheus:
           - targets: ["10.10.24.10:9121"]
             labels:
               vm: t4-db
+      # calendar · meeting PostgreSQL(#292 결정: DB VM에 함께, DB VM 경보와 함께)
+      - job_name: db-vm-postgres
+        static_configs:
+          - targets: ["10.10.24.10:9187"]
+            labels:
+              vm: t4-db
       # 부하 발생기 VM(t3-loadgen)도 클러스터 밖이라 주소를 직접 적는다(#309)
       - job_name: loadgen-node
         static_configs:

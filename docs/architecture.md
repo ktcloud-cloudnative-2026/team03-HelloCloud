@@ -207,11 +207,11 @@ prod와 dev는 같은 내부망(10.10.24.0/24)에 노드 3대(control plane 1, �
 | prod cp | .21 | 쿠버네티스 관리(etcd, apiserver 등). 앱 pod 없음 |
 | prod w1 | .22 | web · user · file · chat 각 1, Keycloak, SeaweedFS(master · filer), Grafana, Loki, metrics-server, Argo CD 일부, Envoy Gateway 컨트롤러 |
 | prod w2 | .23 | Gateway 프록시(요청 입구), web · user · file · chat 각 1, SeaweedFS(volume · s3), Prometheus · AlertManager, Alloy, Argo CD 서버, MetalLB 컨트롤러 |
-| prod DB VM | .20 | MySQL 8.4(user · file · Keycloak), MongoDB 8.0(chat), Redis 8.10. Docker |
+| prod DB VM | .20 | MySQL 8.4(user · file · Keycloak), MongoDB 8.0(chat), Redis 8.10, PostgreSQL 18.7(meeting). Docker |
 | dev cp | .11 | 쿠버네티스 관리. 앱 pod 없음 |
 | dev w1 | .12 | Gateway 프록시(요청 입구), web · user(HPA 1~2) · file · chat 각 1(user · file · chat에 Istio 사이드카), Loki · Alloy, Prometheus · AlertManager, SeaweedFS master |
 | dev w2 | .13 | chat 1, Keycloak(+Postgres), istiod, Grafana, SeaweedFS(filer · volume · s3), Argo CD 서버 |
-| dev DB VM | .10 | MySQL 8.4, MongoDB 8.0, Redis 8.10. Docker |
+| dev DB VM | .10 | MySQL 8.4, MongoDB 8.0, Redis 8.10, PostgreSQL 18.7(calendar · meeting). Docker |
 
 | 앱 pod | dev | prod | 비고 |
 |---|---|---|---|
@@ -251,7 +251,7 @@ prod와 dev는 같은 내부망(10.10.24.0/24)에 노드 3대(control plane 1, �
 | 구역 | 주소 | 구성 |
 |---|---|---|
 | 팀 내부망 | 10.10.24.0/24 | VM 전부. bastion으로만 접속 |
-| DB VM | .10 (dev) · .20 (prod) | MySQL · MongoDB · Redis (Docker) |
+| DB VM | .10 (dev) · .20 (prod) | MySQL · MongoDB · Redis · PostgreSQL (Docker) |
 | dev 노드 | .11 ~ .13 | cp · w1 · w2 |
 | prod 노드 | .21 ~ .23 | cp · w1 · w2 |
 | dev 입구 VIP | .101 (풀 .100 ~ .127) | MetalLB → Envoy Gateway. 내부망만 |
@@ -264,8 +264,8 @@ prod와 dev는 같은 내부망(10.10.24.0/24)에 노드 3대(control plane 1, �
 | Cloudflare 터널 → prod Gateway(.200) | HTTP 80 | 인증서는 Cloudflare가 처리 |
 | Gateway → web · Keycloak · user · file · chat | HTTP | 경로별로 나눔(/ · /realms · /api/…) |
 | file · chat → user 내부 API | HTTP | 소속 확인 |
-| 앱 pod → DB VM | 3306 · 27017 · 6379 | MySQL · MongoDB · Redis. 서비스마다 DB 계정 분리 |
-| Prometheus → DB VM | 9100 · 9104 · 9216 · 9121 | DB 지표 수집 |
+| 앱 pod → DB VM | 3306 · 5432 · 27017 · 6379 | MySQL · PostgreSQL(calendar · meeting) · MongoDB · Redis. 서비스마다 DB 계정 분리 |
+| Prometheus → DB VM | 9100 · 9104 · 9216 · 9121 · 9187(dev) | DB 지표 수집 |
 | 팀원 PC → bastion → 각 VM | SSH | 관리 접속 |
 
 ### 인증
@@ -292,7 +292,7 @@ prod와 dev는 같은 내부망(10.10.24.0/24)에 노드 3대(control plane 1, �
 - `/internal/...` 주소는 입구(Gateway)에서 외부 요청을 받지 않습니다
 - 서비스끼리의 통신은 Istio로 암호화(mTLS)하고, user 내부 API는 chat과 file만 부를 수 있게 허용 정책을 둡니다. dev에만 적용합니다(#217)
 - prod에는 Istio를 넣지 않기로 했습니다(11/26, #193). dev 측정에서 사이드카를 붙이자 p95가 94 → 256ms로 늘고, 사이드카가 워커 CPU의 약 20%를 썼습니다. 사이드카 requests를 실사용에 맞추면 dev 워커 예약이 넘쳐서, 같은 워커 2대인 prod에 넣으려면 워커 여유가 먼저 필요합니다([최적화 보고서](observability.md#최적화-보고서)). prod 내부 API는 입구의 `/internal` 차단과 로그인 토큰 확인(내부 API도 토큰이 있어야 응답)으로 막습니다. 클러스터 안에서 어느 서비스가 부르는지는 prod에서 따로 제한하지 않는 것이 남는 위험입니다
-- DB 포트(3306 · 27017 · 6379)는 DB VM의 내부 IP에만 엽니다
+- DB 포트(3306 · 5432 · 27017 · 6379)는 DB VM의 내부 IP에만 엽니다
 - Grafana · Argo CD · Keycloak 관리 화면은 외부에 열지 않고 port-forward로만 봅니다
 
 ### 데이터와 비밀값
