@@ -159,3 +159,18 @@ spec:
           annotations:
             summary: "DB VM 메모리 부족 ({{ $labels.instance }})"
             description: "DB VM의 남은 메모리가 5분 동안 10%보다 적습니다. 지금 {{ $value | humanizePercentage }}. DB 컨테이너 메모리(docker stats)를 보고, 계속 모자라면 팀장에게 VM 메모리 증설을 요청하세요."
+
+    # Discord · 앱 채팅 · 메일로 경보를 보내다 실패하면 아무도 모른다(#339 때 notification 503이 그랬다).
+    # 실패한 길이 아닌 다른 길로 받는다: Discord 실패는 메일로, 메일 실패는 Discord로(#391)
+    - name: ideaconnection.alerting
+      rules:
+        - alert: IdeaConnectionAlertDeliveryFailed
+          expr: |
+            sum by (namespace, integration) (
+              increase(alertmanager_notifications_failed_total{namespace="monitoring"}[10m])
+            ) > 0
+          labels:
+            severity: critical
+          annotations:
+            summary: "경보 전달 실패 ({{ $labels.integration }})"
+            description: "Alertmanager가 최근 10분 동안 {{ $labels.integration }}(discord · webhook=앱 채팅 · email)로 경보를 보내지 못했습니다. 받는 쪽(Discord 웹후크 · notification · Gmail 앱 비밀번호) 상태와 Alertmanager 로그를 확인하세요."
