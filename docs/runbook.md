@@ -61,6 +61,17 @@
 | 조치 | MongoDB 컨테이너를 다시 띄우고, chat 로그에서 다시 연결됐는지와 메시지 보내기 · 조회가 되는지 확인합니다 |
 | 되돌리기 | 해당 없음 |
 
+### PostgreSQL이 멈춤 — 일정 · 회의를 저장 · 조회하지 못함
+
+| 항목 | 내용 |
+|---|---|
+| 영향 | PostgreSQL은 calendar(일정 · 회의실 예약)와 meeting(회의방)이 씁니다. 멈춘 동안 두 기능이 실패합니다. 다른 기능은 MySQL · MongoDB라 그대로입니다 |
+| 알아채는 법 | dev는 Discord에 `IdeaConnectionDatabaseDown`(`db-vm-postgres`)이 1분 뒤 옵니다(#391) |
+| 확인할 명령 | `kubectl -n ideaconnection-<env> logs deploy/calendar-service --tail=100` · `deploy/meeting-service`(연결 오류), DB VM에서 `docker ps --filter name=calendar-postgres`(bastion 경유) |
+| 흔한 원인 | DB VM의 PostgreSQL 컨테이너 중지, 메모리 상한(768MB) · DB VM 메모리 부족 |
+| 조치 | `/opt/calendar-postgres`에서 컨테이너를 다시 띄우고, 일정 · 회의 화면이 되는지 확인합니다 |
+| 되돌리기 | 해당 없음 |
+
 ### HTTP 5xx 에러율 경보 대응
 
 | 항목 | 내용 |
