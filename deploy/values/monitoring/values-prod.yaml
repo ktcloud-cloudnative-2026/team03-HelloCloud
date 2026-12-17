@@ -23,6 +23,12 @@ prometheus:
           - targets: ["10.10.24.20:9121"]
             labels:
               vm: t4-prod-db
+      # meeting 전용 PostgreSQL(건률 12/17 설치, /opt/meeting-postgres)
+      - job_name: db-vm-postgres
+        static_configs:
+          - targets: ["10.10.24.20:9187"]
+            labels:
+              vm: t4-prod-db
     retention: 7d  # 12/8 결정(#298): 에러 예산 기간 7일. 3일치 약 392MB라 7일도 4GB 안
     retentionSize: 4GB
     storageSpec:
