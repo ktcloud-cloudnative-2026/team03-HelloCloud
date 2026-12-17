@@ -207,7 +207,7 @@ prod와 dev는 같은 내부망(10.10.24.0/24)에 노드 3대(control plane 1, �
 | prod cp | .21 | 쿠버네티스 관리(etcd, apiserver 등). 앱 pod 없음 |
 | prod w1 | .22 | web · user · file · chat 각 1, Keycloak, SeaweedFS(master · filer), Grafana, Loki, metrics-server, Argo CD 일부, Envoy Gateway 컨트롤러 |
 | prod w2 | .23 | Gateway 프록시(요청 입구), web · user · file · chat 각 1, SeaweedFS(volume · s3), Prometheus · AlertManager, Alloy, Argo CD 서버, MetalLB 컨트롤러 |
-| prod DB VM | .20 | MySQL 8.4(user · file · Keycloak), MongoDB 8.0(chat), Redis 8.10. Docker |
+| prod DB VM | .20 | MySQL 8.4(user · file · Keycloak), MongoDB 8.0(chat), Redis 8.10, PostgreSQL 18.7(meeting). Docker |
 | dev cp | .11 | 쿠버네티스 관리. 앱 pod 없음 |
 | dev w1 | .12 | Gateway 프록시(요청 입구), web · user(HPA 1~2) · file · chat 각 1(user · file · chat에 Istio 사이드카), Loki · Alloy, Prometheus · AlertManager, SeaweedFS master |
 | dev w2 | .13 | chat 1, Keycloak(+Postgres), istiod, Grafana, SeaweedFS(filer · volume · s3), Argo CD 서버 |
@@ -251,7 +251,7 @@ prod와 dev는 같은 내부망(10.10.24.0/24)에 노드 3대(control plane 1, �
 | 구역 | 주소 | 구성 |
 |---|---|---|
 | 팀 내부망 | 10.10.24.0/24 | VM 전부. bastion으로만 접속 |
-| DB VM | .10 (dev) · .20 (prod) | MySQL · MongoDB · Redis, dev는 PostgreSQL도 (Docker) |
+| DB VM | .10 (dev) · .20 (prod) | MySQL · MongoDB · Redis · PostgreSQL (Docker) |
 | dev 노드 | .11 ~ .13 | cp · w1 · w2 |
 | prod 노드 | .21 ~ .23 | cp · w1 · w2 |
 | dev 입구 VIP | .101 (풀 .100 ~ .127) | MetalLB → Envoy Gateway. 내부망만 |
