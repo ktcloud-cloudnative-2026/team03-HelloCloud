@@ -144,6 +144,7 @@ config.txt에 저장된다.
 | API P95 응답시간 | 500ms 미만 |
 | API 에러율 | 1% 미만 |
 | 본 측정 API 요청 수 | 0건 초과 |
+| HTTP 429 발생 건수 | 전체 집계 구간 0건 |
 | 평균 RPS | 기준 성능 기록 후 비교 |
 
 ### 자동 중단 조건
@@ -188,7 +189,7 @@ baseline/out/
 | config.txt | 실행 조건, k6 버전, Git 커밋, 서비스 이미지 |
 | summary.json | k6 원본 결과 |
 | summary.txt | k6 콘솔 출력 |
-| baseline-result.txt | 본 측정 구간 핵심 성능 지표 |
+| baseline-result.txt | 본 측정 구간 핵심 성능 지표 및 HTTP 429 구간별 발생 건수 |
 | start.txt | 실행 시작 시각(UTC) |
 | end.txt | 실행 종료 시각(UTC) |
 | status.txt | 실행 결과 상태 |
@@ -220,6 +221,43 @@ summary.json이 없거나 비어 있으면 baseline-result.txt에
 결과 분석이 불가능한 사유를 기록한다.
 
 필수 지표 누락 등의 분석 오류는 별도로 기록한다.
+
+### HTTP 429 응답 검증 (SC-03)
+
+Gateway의 사용자별 요청 제한 정책에 의해 차단된 요청은
+애플리케이션 측 Prometheus 지표에서 확인하기 어려우므로,
+k6가 수신한 HTTP 응답 상태 코드를 기준으로 별도 집계한다.
+
+HTTP 429 전용 지표는 baseline 모드에서만 수집한다.
+
+| 지표 | 집계 대상 |
+|---|---|
+| baseline_http_429_total | API, 인증 및 setup 응답 전체 |
+| baseline_http_429_warmup | 워밍업 구간 API 응답 |
+| baseline_http_429_load | 본 측정 구간 API 응답 |
+| baseline_http_429_rampdown | 부하 감소 구간 API 응답 |
+| baseline_http_429_auth | Keycloak 토큰 발급 응답 |
+| baseline_http_429_setup | 사전 조직 확인 API 응답 |
+
+API 응답의 측정 구간은 요청 완료 시각을 기준으로 구분한다.
+인증 및 setup 응답은 구간별 API 집계와 분리하며,
+전체 발생 건수에는 포함한다.
+
+HTTP 429 이외의 응답은 0으로 집계하여 정상적인 0건과
+지표 수집 누락을 구분한다.
+
+전체 HTTP 429 발생 건수가 1건 이상이면 성공 기준을
+충족하지 못한 것으로 판정한다.
+
+정상 종료한 측정에서는 모든 HTTP 429 지표가 존재하고,
+전체 발생 건수와 세부 항목의 합계가 일치해야 한다.
+
+집계 결과는 summary.json과 baseline-result.txt에 보존한다.
+지표가 누락된 경우 N/A로 기록하며, 실패하거나 중단된
+측정의 집계 결과를 전체 측정 완료 결과로 간주하지 않는다.
+
+기존 SC-01 및 SC-02의 부하 조건, API 호출 순서,
+성능 지표 집계 구간 및 자동 중단 정책은 유지한다.
 
 측정 결과와 인증 정보는 Git 커밋 대상에서 제외한다.
 
