@@ -40,6 +40,14 @@ const baselineRequests = new Counter('baseline_requests');
 const baselineDuration = new Trend('baseline_duration', true);
 const baselineErrors = new Rate('baseline_errors');
 
+// SC-03: HTTP 429 응답 개별 집계
+const baselineHttp429Total = new Counter('baseline_http_429_total');
+const baselineHttp429Warmup = new Counter('baseline_http_429_warmup');
+const baselineHttp429Load = new Counter('baseline_http_429_load');
+const baselineHttp429Rampdown = new Counter('baseline_http_429_rampdown');
+const baselineHttp429Auth = new Counter('baseline_http_429_auth');
+const baselineHttp429Setup = new Counter('baseline_http_429_setup');
+
 // 워밍업과 마무리 구간은 파드가 막 데워지거나 사용자가 줄어드는 중이라 숫자가 흔들린다.
 // 합격 판정은 사용자 수가 일정한 load 구간만 본다.
 const fullScenarios = {
@@ -106,6 +114,7 @@ const loadThresholds = {
 const baselineThresholds = {
   baseline_requests: ['count>0'],
   baseline_duration: ['p(95)<500'],
+  baseline_http_429_total: ['count<1'],
   baseline_errors: [
     'rate<0.01',
     {
@@ -164,9 +173,51 @@ function currentBaselinePhase() {
   return 'rampdown';
 }
 
-// SC-01: 본 측정 구간에 완료된 API 요청만 집계한다.
+// SC-03: HTTP 429 응답을 측정 구간 및 요청 유형별로 집계한다.
+function recordHttp429(response, type, phase) {
+  if (MODE !== 'baseline') {
+    return;
+  }
+
+  const count = response.status === 429 ? 1 : 0;
+
+  baselineHttp429Total.add(count);
+
+  if (type === 'auth') {
+    baselineHttp429Auth.add(count);
+    return;
+  }
+
+  if (type === 'setup') {
+    baselineHttp429Setup.add(count);
+    return;
+  }
+
+  switch (phase) {
+    case 'warmup':
+      baselineHttp429Warmup.add(count);
+      break;
+    case 'load':
+      baselineHttp429Load.add(count);
+      break;
+    case 'rampdown':
+      baselineHttp429Rampdown.add(count);
+      break;
+  }
+}
+
+// SC-01: 본 측정 구간에 완료된 API 요청만 성능 지표에 집계한다.
+// SC-03: HTTP 429는 전체 부하 구간에서 별도로 집계한다.
 function recordBaseline(response) {
-  if (currentBaselinePhase() !== 'load') {
+  if (MODE !== 'baseline') {
+    return;
+  }
+
+  const phase = currentBaselinePhase();
+
+  recordHttp429(response, 'api', phase);
+
+  if (phase !== 'load') {
     return;
   }
 
@@ -233,6 +284,8 @@ function login() {
     form.client_secret = CLIENT_SECRET;
   }
   const res = http.post(TOKEN_URL, form, { tags: { name: 'token', type: 'auth' } });
+  recordHttp429(res, 'auth');
+
   if (res.status !== 200) {
     fail(`토큰 발급 실패: ${res.status}`);
   }
@@ -251,6 +304,8 @@ export function setup() {
     headers: { Authorization: `Bearer ${token}` },
     tags: { name: 'setup-orgs', type: 'setup' },
   });
+  recordHttp429(res, 'setup');
+
   const items = res.status === 200 ? res.json('items') : [];
   if (!items || items.length === 0) {
     fail(`테스트 계정이 속한 조직이 없습니다 (status ${res.status})`);
