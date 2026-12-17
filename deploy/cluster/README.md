@@ -784,7 +784,7 @@ done
 
 이미 exporter 4개가 돌고 있는 VM에 PostgreSQL만 더할 때(2026-12-17)는 1번의 `printf` 대신 `printf 'PG_EXPORTER_PASSWORD=%s\n' "$(openssl rand -base64 24 | tr -d '/+=')" >> /opt/exporters/.env`로 한 줄만 덧붙이고, 2번의 PostgreSQL 세 줄, 3번 compose.yaml 교체, 4번(`docker compose up -d`는 바뀐 postgres-exporter만 새로 띄움), 5번 순서로 합니다.
 
-PostgreSQL 본체(`/opt/calendar-postgres`)는 2026-12-08에 설치됐고(#292 결정), 이 문서에는 설치 절차가 아직 없습니다. 지금 알 수 있는 것: `postgres:18.7-bookworm`, 메모리 상한 768MB, `shared_buffers=128MB`, `max_connections=30`, DB `calendar_service` · `meeting_service`, `pg_hba.conf`로 앱 계정은 w1 · w2 · 127.0.0.1에서만 SCRAM, 관리자는 컨테이너 안 `postgres`(peer)만.
+PostgreSQL 본체(`/opt/calendar-postgres`)는 2026-12-08에 설치됐고 12-09에 #292에서 확정됐습니다. 이 문서에는 설치 절차가 아직 없습니다. 지금 알 수 있는 것: `postgres:18.7-bookworm`, 메모리 상한 768MB, `shared_buffers=128MB`, `max_connections=30`, DB `calendar_service` · `meeting_service`, `pg_hba.conf`로 앱 계정은 w1 · w2 · 127.0.0.1에서만 SCRAM, 관리자는 컨테이너 안 `postgres`(peer)만.
 
 ## DB VM (prod exporter)
 

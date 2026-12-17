@@ -158,4 +158,4 @@ spec:
             namespace: monitoring
           annotations:
             summary: "DB VM 메모리 부족 ({{ $labels.instance }})"
-            description: "DB VM의 남은 메모리가 5분 동안 10%보다 적습니다. 지금 {{ $value | humanizePercentage }}. DB 컨테이너 메모리(docker stats)를 보고, 계속 모자라면 #348 결정대로 VM 메모리 증설을 요청하세요."
+            description: "DB VM의 남은 메모리가 5분 동안 10%보다 적습니다. 지금 {{ $value | humanizePercentage }}. DB 컨테이너 메모리(docker stats)를 보고, 계속 모자라면 팀장에게 VM 메모리 증설을 요청하세요."

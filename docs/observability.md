@@ -408,7 +408,7 @@ k6 수신 결과까지 함께 확인해 서로 다른 파드 간 메시지 100�
 | dev cp 남은 메모리 500Mi 미만이 3분 지속 (`IdeaConnectionControlPlaneMemoryLow`) | Discord #alertmanager-관리 | cp에서 VS Code 원격 접속 · 빌드 중단, API 서버 메모리 확인 |
 | (dev) DB VM의 Redis · MySQL · MongoDB · PostgreSQL 중 하나가 1분 넘게 연결 안 됨 (`IdeaConnectionDatabaseDown`, critical) | Discord #alertmanager-관리 | [Redis가 멈춤](runbook.md#redis가-멈춤--새-메시지가-실시간으로-안-옴) · [MongoDB가 멈춤](runbook.md#mongodb가-멈춤--채팅-메시지를-저장--조회하지-못함) · [PostgreSQL이 멈춤](runbook.md#postgresql이-멈춤--일정--회의를-저장--조회하지-못함) · [user 서비스가 멈춤](runbook.md#user-서비스가-멈춤--조직-api가-503)(MySQL) |
 | (dev) DB VM exporter에 2분 넘게 접속 안 됨 (`IdeaConnectionDatabaseScrapeDown`, warning). 여러 개가 함께 울리면 DB VM 전체가 꺼졌을 수 있음 | Discord #alertmanager-관리 | DB VM 상태 · exporter 컨테이너 확인(bastion 경유) |
-| (dev) DB VM 남은 메모리 10% 미만이 5분 (`IdeaConnectionDatabaseVmMemoryLow`, warning). DB 4개가 VM 하나를 나눠 씀(#292) | Discord #alertmanager-관리 | DB 컨테이너 메모리(`docker stats`) 확인, 계속 모자라면 VM 메모리 증설 요청(#348) |
+| (dev) DB VM 남은 메모리 10% 미만이 5분 (`IdeaConnectionDatabaseVmMemoryLow`, warning). DB 4개가 VM 하나를 나눠 씀(#292) | Discord #alertmanager-관리 | DB 컨테이너 메모리(`docker stats`) 확인, 계속 모자라면 팀장에게 VM 메모리 증설 요청 |
 | 기본 경보: 파드 반복 재시작(`KubePodCrashLooping`) · 파드 수 미달(`KubeDeploymentReplicasMismatch`) · 파드 15분 넘게 준비 안 됨(`KubePodNotReady`) · 지표 수집 끊김(`TargetDown`) | Discord #alertmanager-관리 | 파드 이벤트 · 로그 확인 (dev. TargetDown만 meeting · document 제외) |
 
 ### HTTP 5xx 에러율 경보 (#132, 지금은 prod만)
