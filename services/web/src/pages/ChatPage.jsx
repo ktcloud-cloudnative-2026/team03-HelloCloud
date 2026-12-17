@@ -28,7 +28,7 @@ const STATUS_LABELS = {
   revoked: '연결 끊김',
 }
 
-function ChatPage({ organization, initialSource }) {
+function ChatPage({ organization, initialSource, cardCreationEnabled = false }) {
   const myId = getCurrentUserId()
   const [channels, setChannels] = useState([])
   const [activeId, setActiveId] = useState(initialSource?.sourceChannelId ?? null)
@@ -417,6 +417,7 @@ function ChatPage({ organization, initialSource }) {
             <MessageItem
               key={message.id}
               message={message}
+              cardCreationEnabled={cardCreationEnabled}
               myId={myId}
               names={names}
               decided={decidedIds.has(message.id)}
