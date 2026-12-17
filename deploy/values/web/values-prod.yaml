@@ -1,6 +1,6 @@
 collaborationEnabled: false
 replicaCount: 2
-# 외부 미디어와 실제 회의 입장 검증 후 켠다.
+# 시연용으로 켭니다. #398 완료 전에는 시연 종료 직후 끕니다.
 meetingMenuEnabled: true
 image:
   tag: "0172f26"
