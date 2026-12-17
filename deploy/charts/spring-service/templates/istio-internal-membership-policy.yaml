@@ -41,6 +41,7 @@ spec:
               - /internal/*
             notPaths:
               - /internal/users/orgs/{*}/members/{*}
+              - /internal/users/orgs/{*}/meeting-members/{*}
               - /internal/users/orgs/{*}/notification-recipients/{*}
     - from:
         - source:
@@ -51,4 +52,13 @@ spec:
             ports: [{{ .Values.containerPort | toString | quote }}]
             paths:
               - /internal/users/orgs/{*}/notification-recipients/{*}
+    - from:
+        - source:
+            notServiceAccounts:
+              - {{ printf "%s/meeting-service" .Release.Namespace | quote }}
+      to:
+        - operation:
+            ports: [{{ .Values.containerPort | toString | quote }}]
+            paths:
+              - /internal/users/orgs/{*}/meeting-members/{*}
 {{- end }}

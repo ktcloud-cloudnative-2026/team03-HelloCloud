@@ -3,11 +3,11 @@ import unittest
 from unittest.mock import AsyncMock, MagicMock, patch
 from uuid import UUID
 
-from fastapi import HTTPException
+from fastapi import HTTPException, Request
 from livekit import api
 
 from application import (
-    app, grants, join, livekit_config, queue_pending_transcripts, recording_key, room_egress, room_name,
+    admit, app, grants, join, livekit_config, queue_pending_transcripts, recording_key, room_egress, room_name,
 )
 
 
@@ -112,3 +112,24 @@ class RecoveryTest(unittest.IsolatedAsyncioTestCase):
             await queue_pending_transcripts()
         self.assertEqual(redis.xadd.await_count, 2)
         self.assertTrue(any("transcript_queued_at = now()" in call.args[0] for call in connection.execute.await_args_list))
+
+
+class AdmissionTest(unittest.IsolatedAsyncioTestCase):
+    async def test_previous_token_is_denied_after_membership_removal(self):
+        meeting_id = UUID("b4a0433d-a63a-45f9-bd86-dae7cd7d8f17")
+        key, secret = "fixture", "test-secret-at-least-thirty-two-bytes"
+        token = api.AccessToken(key, secret).with_identity("member").with_grants(grants(meeting_id)).to_jwt()
+        db = MagicMock()
+        db.return_value.__aenter__ = AsyncMock()
+        db.return_value.__aexit__ = AsyncMock(return_value=None)
+        lookup = AsyncMock(return_value={"org_id": 7, "ended_at": None})
+        check = AsyncMock(side_effect=[True, False])
+        request = Request({"type": "http", "headers": [], "query_string": f"access_token={token}".encode()})
+        with (patch("application.database", db), patch("application.find", lookup),
+              patch("application.active_member", check),
+              patch("application.livekit_config", return_value=("url", "public", key, secret))):
+            self.assertEqual((await admit(request, "rtc/v1")).status_code, 200)
+            with self.assertRaises(HTTPException) as error:
+                await admit(request, "rtc/v1")
+            self.assertEqual(error.exception.status_code, 403)
+        check.assert_awaited_with(7, "member")
