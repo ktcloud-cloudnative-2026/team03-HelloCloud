@@ -853,22 +853,18 @@ prod Prometheus가 prod DB VM(`t4-prod-db`, 10.10.24.20)의 상태를 읽게 exp
 
 prod DB VM의 PostgreSQL은 meeting 전용(`prod-meeting-postgres-postgres-1`, `postgres:18.7-bookworm`, `10.10.24.20:5432`)이고 `/opt/meeting-postgres`는 건률 계정 전용입니다. 그래서 PostgreSQL 안의 일은 건률이, exporter는 김기선이 합니다. 이미지 · 메모리 상한 · 권한은 dev와 같습니다.
 
-- 접속 경로: exporter는 `prod-exporters` 묶음의 기본 네트워크 `prod-exporters_default`(`172.21.0.0/16`)에 있고, `10.10.24.20:5432`로 접속합니다. 그래서 PostgreSQL에는 이 네트워크의 게이트웨이 **`172.21.0.1`** 하나로 보입니다(dev MySQL이 `172.18.0.1`로 보이는 것과 같은 이유)
-- `pg_hba.conf`는 이 주소 하나(`/32`)만 엽니다. `docker compose down`으로 네트워크를 지웠다 다시 만들면 주소 범위가 바뀔 수 있으니, 그때는 아래 확인 명령으로 게이트웨이를 다시 보고 `pg_hba.conf` 줄도 맞춥니다. `up -d`만 하면 네트워크는 그대로입니다
-  - 게이트웨이 확인: `docker network inspect prod-exporters_default --format '{{(index .IPAM.Config 0).Subnet}} {{(index .IPAM.Config 0).Gateway}}'`
+- 접속 경로: exporter는 `prod-exporters` 묶음의 네트워크 `prod-exporters_default`(12/17 `172.21.0.0/16`)에 있고, VM 주소 `10.10.24.20:5432`로 접속합니다. PostgreSQL은 다른 네트워크에 있어서, PostgreSQL에 보이는 출발지가 exporter 쪽 게이트웨이인지 PostgreSQL 쪽 게이트웨이인지 미리 정할 수 없습니다
+- 그래서 **실제 접속 로그로 출발지를 확인**하고 그 주소 하나(`/32`)만 `pg_hba.conf`에 엽니다(#411 리뷰). 허용 줄이 없을 때 exporter가 접속하면 PostgreSQL이 `no pg_hba.conf entry for host "<주소>"`를 남깁니다
+- 이 주소는 Docker 네트워크를 지웠다 다시 만들면(`docker compose down`) 바뀔 수 있습니다. 그때는 4번처럼 로그로 다시 확인하고 `pg_hba.conf` 줄을 맞춥니다. `up -d`만 하면 네트워크는 그대로입니다
 
-1. **비밀번호 (김기선, prod DB VM)** — `/opt/exporters/.env`에 한 줄만 덧붙입니다. 화면에 띄우지 않습니다
+1. **비밀번호 (김기선, prod DB VM)** — `/opt/exporters/.env`에 한 줄만 덧붙입니다. 화면에 띄우지 않습니다. 폴더 이동이 실패하면 멈추도록 두 줄로 나눕니다
    ```bash
-   cd /opt/exporters && grep -q '^PG_EXPORTER_PASSWORD=' .env || ( umask 077; printf 'PG_EXPORTER_PASSWORD=%s\n' "$(openssl rand -base64 24 | tr -d '/+=')" >> .env )
+   cd /opt/exporters || exit 1
+   grep -q '^PG_EXPORTER_PASSWORD=' .env || ( umask 077; printf 'PG_EXPORTER_PASSWORD=%s\n' "$(openssl rand -base64 24 | tr -d '/+=')" >> .env )
    ```
    - 확인: `cut -d= -f1 .env`에 `PG_EXPORTER_PASSWORD`가 더해짐, `stat -c '%a %U' .env`가 `600 lab`
-   - 이 비밀번호는 채팅으로 주고받지 않습니다. 2번에서 건률이 같은 VM에서 `sudo`로 이 파일의 값을 읽어 계정을 만듭니다
-2. **계정과 접속 허용 (건률, prod DB VM)** — 계정은 dev와 같고, 허용 주소만 `/32`입니다
-   - 계정: `postgres_exporter`, `LOGIN`, `CONNECTION LIMIT 3`, `GRANT pg_monitor`만(표 데이터는 못 읽음)
-   - `/opt/meeting-postgres/pg_hba.conf`에 한 줄: `host postgres postgres_exporter 172.21.0.1/32 scram-sha-256`
-   - 컨테이너는 이 파일을 `/etc/pg_hba.conf`로 읽기 전용 연결해서, 파일을 고친 뒤 `SELECT pg_reload_conf()`로 반영합니다(재시작 없음)
-   - 확인: `pg_hba_file_rules`에서 이 줄의 `error`가 비어 있음
-3. **compose.yaml (김기선)** — `/opt/exporters/compose.yaml`의 `services:` 아래에 dev 3번의 `postgres-exporter`를 주소만 바꿔 더합니다
+   - 이 비밀번호는 채팅으로 주고받지 않습니다. 3번에서 건률이 같은 VM에서 `sudo`로 이 파일의 값을 읽어 계정을 만듭니다
+2. **compose.yaml · 실행 (김기선)** — `/opt/exporters/compose.yaml`의 `services:` 아래에 dev 3번의 `postgres-exporter`를 주소만 바꿔 더하고 띄웁니다. 계정이 아직 없어 이때는 `pg_up 0`이 정상이고, 이 접속 시도가 4번의 로그를 남깁니다
    ```yaml
      postgres-exporter:
        image: prometheuscommunity/postgres-exporter:v0.19.1
@@ -882,10 +878,15 @@ prod DB VM의 PostgreSQL은 meeting 전용(`prod-meeting-postgres-postgres-1`, `
          DATA_SOURCE_PASS: ${PG_EXPORTER_PASSWORD}
    ```
    - 바꾸기 전 원본: `cp compose.yaml compose.yaml.bak-$(date +%m%d)`
-   - 확인: `docker compose config --quiet`(`--quiet` 없이 치면 비밀번호가 화면에 나옴)
-4. **실행 (2번이 끝난 뒤)** — `docker compose up -d`. 바뀐 postgres-exporter만 새로 뜨고 나머지 4개와 네트워크는 그대로입니다
-   - 확인: `docker compose ps` 5개 Up, `docker compose logs postgres-exporter | grep -iE 'error|denied'`가 비어 있음
-5. **prod cp에서 확인** — `curl -s http://10.10.24.20:9187/metrics | grep '^pg_up'`가 `pg_up 1`
+   - 확인: `docker compose config --quiet`(`--quiet` 없이 치면 비밀번호가 화면에 나옴) → `docker compose up -d`(바뀐 postgres-exporter만 새로 뜸) → `docker compose ps` 5개 Up
+   - exporter는 지표를 읽어 갈 때 PostgreSQL에 접속합니다. prod Prometheus는 6번 전까지 9187을 읽지 않으므로, 4번 로그가 남게 한 번 직접 읽습니다: `curl -s http://10.10.24.20:9187/metrics | grep '^pg_up'`(`pg_up 0`)
+3. **계정 (건률)** — `postgres_exporter`, `LOGIN`, `CONNECTION LIMIT 3`, `GRANT pg_monitor`만(표 데이터는 못 읽음). 비밀번호는 1번 `.env` 값
+4. **출발지 확인 · 접속 허용 (건률)**
+   - PostgreSQL 로그에서 exporter의 출발지 확인: `docker logs --since 10m prod-meeting-postgres-postgres-1 2>&1 | grep postgres_exporter | tail -3`의 `host "<주소>"`
+   - `/opt/meeting-postgres/pg_hba.conf`에 그 주소 한 줄: `host postgres postgres_exporter <주소>/32 scram-sha-256`
+   - 컨테이너는 이 파일을 `/etc/pg_hba.conf`로 읽기 전용 연결해서, 파일을 고친 뒤 `SELECT pg_reload_conf()`로 반영합니다(재시작 없음)
+   - 확인: `pg_hba_file_rules`에서 이 줄의 `error`가 비어 있음
+5. **prod cp에서 확인 (김기선)** — exporter는 스크랩마다 다시 접속하므로 재시작 없이 `curl -s http://10.10.24.20:9187/metrics | grep '^pg_up'`가 `pg_up 1`. `docker compose logs --since 5m postgres-exporter | grep -iE 'error|denied'`가 비어 있음
 6. **Prometheus 연결** — 이 절과 같은 PR의 `values-prod.yaml`(`db-vm-postgres`)을 머지하고 monitoring-prod를 동기화합니다(확인받고). Targets에 `db-vm-*` 5개 UP
 
 prod 경보(DB 멈춤 포함)는 장애 대응 훈련 뒤 prod 경보를 dev 방식으로 바꿀 때 함께 넣습니다(#391).
