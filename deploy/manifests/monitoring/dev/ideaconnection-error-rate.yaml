@@ -117,7 +117,7 @@ spec:
           annotations:
             summary: "{{ $labels.nodename }} 남은 메모리 500Mi 미만"
             description: "{{ $labels.nodename }}의 남은 메모리가 3분 동안 500Mi보다 적습니다. cp에서 VS Code 원격 접속 · 빌드를 하고 있지 않은지 확인하세요."
-    # DB VM(10.10.24.10)의 Redis · MySQL · MongoDB가 멈추면 5xx가 늘지 않는 경우도 있어(Redis 멈춤 때 chat은 저장만 되고
+    # DB VM(10.10.24.10)의 Redis · MySQL · MongoDB · PostgreSQL이 멈추면 5xx가 늘지 않는 경우도 있어(Redis 멈춤 때 chat은 저장만 되고
     # 실시간 전달이 빠짐) 지금은 아무도 모른다. 장애 주입 시험 3(Redis 중지, #389)의 MTTD를 재려고 멈춤 자체를 본다(#391).
     # DB VM 지표는 클러스터 밖이라 namespace 이름표가 없어서, Discord 경로에 맞게 monitoring을 붙인다
     - name: ideaconnection.db-vm
@@ -128,13 +128,14 @@ spec:
             redis_up{job="db-vm-redis"} == 0
               or mysql_up{job="db-vm-mysql"} == 0
               or mongodb_up{job="db-vm-mongodb"} == 0
+              or pg_up{job="db-vm-postgres"} == 0
           for: 1m
           labels:
             severity: critical
             namespace: monitoring
           annotations:
             summary: "DB VM {{ $labels.job }} 응답 없음"
-            description: "{{ $labels.job }}({{ $labels.instance }})가 1분 넘게 DB에 연결하지 못합니다. DB VM에서 컨테이너 상태를 확인하세요(런북 \"Redis가 멈춤\" · \"MongoDB가 멈춤\" · \"user 서비스가 멈춤\"(MySQL))."
+            description: "{{ $labels.job }}({{ $labels.instance }})가 1분 넘게 DB에 연결하지 못합니다. DB VM에서 컨테이너 상태를 확인하세요(런북 \"Redis가 멈춤\" · \"MongoDB가 멈춤\" · \"PostgreSQL이 멈춤\" · \"user 서비스가 멈춤\"(MySQL))."
         # exporter 자체에 접속이 안 됨 = exporter가 멈췄거나 DB VM 전체가 꺼짐. 이때는 위 경보가 값이 없어 울리지 않는다
         - alert: IdeaConnectionDatabaseScrapeDown
           expr: up{job=~"db-vm-.*"} == 0
@@ -145,6 +146,20 @@ spec:
           annotations:
             summary: "DB VM 감시 끊김 ({{ $labels.job }})"
             description: "Prometheus가 2분 넘게 {{ $labels.job }}({{ $labels.instance }})에 접속하지 못합니다. 여러 job이 함께 울리면 DB VM 전체가 꺼졌을 수 있습니다."
+        # DB 4개(MySQL · MongoDB · Redis · PostgreSQL)가 VM 하나를 나눠 쓴다. PostgreSQL을 함께 두기로 한
+        # 12/9 결정(#292)의 조건이 DB VM 경보였고, 메모리가 가장 먼저 모자랄 곳이라 남은 메모리를 본다
+        - alert: IdeaConnectionDatabaseVmMemoryLow
+          expr: |
+            node_memory_MemAvailable_bytes{job="db-vm-node"}
+              / node_memory_MemTotal_bytes{job="db-vm-node"} < 0.10
+          for: 5m
+          labels:
+            severity: warning
+            namespace: monitoring
+          annotations:
+            summary: "DB VM 메모리 부족 ({{ $labels.instance }})"
+            description: "DB VM의 남은 메모리가 5분 동안 10%보다 적습니다. 지금 {{ $value | humanizePercentage }}. DB 컨테이너 메모리(docker stats)를 보고, 계속 모자라면 팀장에게 VM 메모리 증설을 요청하세요."
+
     # Discord · 앱 채팅 · 메일로 경보를 보내다 실패하면 아무도 모른다(#339 때 notification 503이 그랬다).
     # 실패한 길이 아닌 다른 길로 받는다: Discord 실패는 메일로, 메일 실패는 Discord로(#391)
     - name: ideaconnection.alerting

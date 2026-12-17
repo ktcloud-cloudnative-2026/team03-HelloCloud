@@ -12,8 +12,9 @@ export const menuItems = [
 
 const meetingItem = { id: 'meetings', icon: 'users', label: '화상회의' }
 
-export function workspaceMenu(meetingsEnabled) {
-  return meetingsEnabled === true ? [...menuItems, meetingItem] : menuItems
+export function workspaceMenu(meetingsEnabled, collaborationEnabled) {
+  const available = collaborationEnabled ? menuItems : menuItems.filter(({ id }) => id !== "notifications" && id !== "documents")
+  return meetingsEnabled === true ? [...available, meetingItem] : available
 }
 
 // 모르는 메뉴면 첫 화면 이름을 보여 준다
