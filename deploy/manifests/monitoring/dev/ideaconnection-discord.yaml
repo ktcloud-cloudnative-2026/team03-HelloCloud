@@ -13,10 +13,10 @@ spec:
         matchType: "=~"
         value: "monitoring|ideaconnection-dev"
       # 서비스 에러율과 함께, 운영자가 바로 봐야 하는 기본 경보도 보낸다(#298 ⑥).
-      # 파드 반복 재시작 · 파드 수 미달 · 파드가 15분 넘게 준비 안 됨(12/14 user Pending 같은 경우) · 지표 수집 끊김 · cp 메모리 부족 · DB VM 멈춤(#391)
+      # 파드 반복 재시작 · 파드 수 미달 · 파드가 15분 넘게 준비 안 됨(12/14 user Pending 같은 경우) · 지표 수집 끊김 · cp 메모리 부족 · DB VM 멈춤 · 경보 전달 실패(#391)
       - name: alertname
         matchType: "=~"
-        value: "IdeaConnectionErrorBudgetBurnCritical|IdeaConnectionErrorBudgetBurnWarning|IdeaConnectionErrorsLowTraffic|IdeaConnectionServiceDown|IdeaConnectionLatencyBudgetBurnFast|IdeaConnectionLatencyBudgetBurnSlow|IdeaConnectionInternalErrors|IdeaConnectionControlPlaneMemoryLow|IdeaConnectionDatabaseDown|IdeaConnectionDatabaseScrapeDown|KubePodCrashLooping|KubeDeploymentReplicasMismatch|KubePodNotReady|TargetDown"
+        value: "IdeaConnectionErrorBudgetBurnCritical|IdeaConnectionErrorBudgetBurnWarning|IdeaConnectionErrorsLowTraffic|IdeaConnectionServiceDown|IdeaConnectionLatencyBudgetBurnFast|IdeaConnectionLatencyBudgetBurnSlow|IdeaConnectionInternalErrors|IdeaConnectionControlPlaneMemoryLow|IdeaConnectionDatabaseDown|IdeaConnectionDatabaseScrapeDown|IdeaConnectionDatabaseVmMemoryLow|IdeaConnectionAlertDeliveryFailed|KubePodCrashLooping|KubeDeploymentReplicasMismatch|KubePodNotReady|TargetDown"
     routes:
       # meeting · document는 아직 지표 주소(/metrics)가 없어 TargetDown이 계속 울린다(#327).
       # TargetDown만 버리고, 두 서비스의 다른 경보는 그대로 보낸다. 지표가 생기면 이 route를 지운다
@@ -27,7 +27,7 @@ spec:
             value: TargetDown
           - name: job
             matchType: "=~"
-            value: "meeting-service|document-service"
+            value: "meeting-service|document-service|document-service-canary-test-(stable|canary)"
     groupBy:
       - alertname
     groupWait: 10s

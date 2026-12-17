@@ -1070,8 +1070,8 @@ dev user의 내부 조직 멤버십 조회는 Istio 정책으로 보호합니다
 
 ## dev 카나리 테스트 HTTPRoute 변경
 
-`ds04-canary-smoke`와 `file-service-canary-test`는 Argo Rollouts가 HTTPRoute
-가중치를 변경합니다. Argo CD의 `RespectIgnoreDifferences=true` 때문에
+`ds04-canary-smoke`, `file-service-canary-test`, `document-service-canary-test`의
+HTTPRoute는 Argo Rollouts가 가중치를 변경합니다. Argo CD의 `RespectIgnoreDifferences=true` 때문에
 Git에서 경로나 포트를 바꾼 뒤 동기화해도 기존 `spec.rules`가 유지될 수 있습니다.
 
 경로나 포트를 바꿀 때는 진행 중인 카나리 검증을 먼저 끝냅니다. 변경된 Git

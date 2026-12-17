@@ -10,7 +10,7 @@ import {
 import AttachmentItem from './AttachmentItem'
 import { REACTIONS, ackState, formatTime, hasReacted } from './messages'
 
-function MessageItem({ message, myId, names, decided, focused, onUpdated, onDecided, onUnpin, onError }) {
+function MessageItem({ message, cardCreationEnabled, myId, names, decided, focused, onUpdated, onDecided, onUnpin, onError }) {
   const [pickerOpen, setPickerOpen] = useState(false)
   const [ackList, setAckList] = useState(null)
   const [busy, setBusy] = useState(false)
@@ -101,9 +101,9 @@ function MessageItem({ message, myId, names, decided, focused, onUpdated, onDeci
         )}
         {/* 디스코드처럼 메시지에 마우스를 올리면 뜨는 도구 */}
         <span className="chat-message-actions">
-          <button type="button" disabled={busy || cardCreated} onClick={() => { void handleCreateCard() }}>
+          {cardCreationEnabled && <button type="button" disabled={busy || cardCreated} onClick={() => { void handleCreateCard() }}>
             {cardCreated ? '보드에 추가됨' : '카드 만들기'}
-          </button>
+          </button>}
           <button
             type="button"
             aria-label="이모지 달기"

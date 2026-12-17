@@ -24,6 +24,7 @@ const source = { id: 'm1', seq: 1, channelId: 'ch1', senderId: 'u2', senderType:
 
 beforeEach(() => {
   vi.resetAllMocks()
+  vi.stubGlobal('fetch', vi.fn().mockImplementation(async (url) => ({ ok: true, json: async () => url === '/features/collaboration.json' })))
   vi.stubGlobal('CSS', { escape: (value) => value })
   window.HTMLElement.prototype.scrollIntoView = vi.fn()
   window.HTMLElement.prototype.scrollTo = vi.fn()
@@ -122,9 +123,25 @@ test.each([false, 'true', null])('회의 설정이 %j이면 회의 메뉴를 숨
 
 test('보안 컨텍스트가 아니면 화상회의 설정을 요청하지 않는다', async () => {
   vi.stubGlobal('isSecureContext', false)
-  const fetchConfig = vi.fn()
+  const fetchConfig = vi.fn().mockResolvedValue({ ok: true, json: async () => false })
   vi.stubGlobal('fetch', fetchConfig)
   await openWorkspace()
-  expect(fetchConfig).not.toHaveBeenCalled()
+  expect(fetchConfig).not.toHaveBeenCalledWith('/features/meetings.json', expect.anything())
   expect(screen.queryByRole('button', { name: '화상회의' })).toBeNull()
+})
+
+test('운영에서는 미배포 메뉴와 카드 버튼을 숨기고 업무·캘린더 안내를 표시한다', async () => {
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => false }))
+  await openWorkspace()
+  for (const label of ['알림', '공동 문서']) {
+    expect(screen.queryByRole('button', { name: label, exact: true })).toBeNull()
+  }
+  for (const label of ['업무 관리', '캘린더']) {
+    menu(label)
+    expect(screen.getByText('준비 중')).toBeTruthy()
+  }
+  menu('채팅')
+  await screen.findByText('원본 메시지')
+  expect(screen.queryByRole('button', { name: '카드 만들기' })).toBeNull()
+  expect(apiRequest.mock.calls.some(([path]) => /^\/api\/(boards|calendars)/.test(path))).toBe(false)
 })

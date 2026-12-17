@@ -33,7 +33,7 @@ spec:
     - matches:
         - path:
             type: PathPrefix
-            value: /api/files
+            value: {{ .Values.canary.pathPrefix | default "/api/files" | quote }}
       backendRefs:
         - name: {{ .Release.Name }}-stable
           port: {{ .Values.service.port }}

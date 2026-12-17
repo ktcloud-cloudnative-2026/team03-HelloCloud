@@ -672,12 +672,14 @@ done
 | MySQL | `prom/mysqld-exporter:v0.21.0` | `10.10.24.10:9104` | 연결 수, 쿼리 수 |
 | MongoDB | `percona/mongodb_exporter:0.54.0` | `10.10.24.10:9216` | 연결 수, 처리량 |
 | Redis | `oliver006/redis_exporter:v1.97.0` | `10.10.24.10:9121` | 메모리, 명령 수 |
+| PostgreSQL | `prometheuscommunity/postgres-exporter:v0.19.1` | `10.10.24.10:9187` | 연결 수, DB 크기, 처리량 (12/17 추가, #391) |
 
-- 파일: `/opt/exporters/compose.yaml`, `/opt/exporters/.env`(권한 600, 비밀번호 3개)
+- 파일: `/opt/exporters/compose.yaml`, `/opt/exporters/.env`(권한 600, 비밀번호 4개)
 - 메모리: 각각 상한 64MB. 2026-11-19 실사용 3~21MiB
 - node-exporter v1.13.0은 2026-11-18에 막 나와서 부하 테스트 전까지 v1.12.1을 씁니다
 - node-exporter는 컨테이너가 아니라 VM을 보게 `network_mode: host`, `pid: host`, VM 전체를 읽기 전용으로 붙입니다. host 모드는 포트 연결을 못 써서 프로그램이 `10.10.24.10:9100`에만 엽니다
 - 계정은 상태를 읽는 권한만 줍니다. MySQL은 `'exporter'@'172.%'`(exporter 컨테이너는 MySQL에 Docker 게이트웨이 주소 `172.18.0.1`로 보임), 동시 연결 3개, `PROCESS, REPLICATION CLIENT, SELECT`. MongoDB는 `clusterMonitor`
+- PostgreSQL은 `postgres_exporter`(동시 연결 3개, `pg_monitor` 역할만 — 상태 · 통계는 읽지만 표 데이터는 못 읽음). PostgreSQL은 접속 허용 목록(`pg_hba.conf`)이 있어서, exporter 컨테이너가 보이는 Docker 내부 주소(`172.16.0.0/12`)에서 이 계정만 허용하는 줄을 하나 더합니다. 관리자는 컨테이너 안 `postgres` 사용자(peer)로만 들어가고 비밀번호가 없습니다
 - Redis는 새 계정 없이 기존 비밀번호를 씁니다. 전용 계정을 만들려면 Redis 설정(ACL)을 바꿔야 해서입니다. **포기하는 점:** exporter가 Redis 전체 권한 비밀번호를 압니다. prod에서는 전용 계정을 만듭니다
 - MongoDB는 `--compatible-mode`만으로는 연결 수가 안 나와서 `--collector.diagnosticdata`를 켭니다. 그래서 응답이 약 1만 줄로 큽니다. 모든 정보(`--collect-all`)는 dev에는 과해서 켜지 않습니다
 
@@ -685,18 +687,22 @@ done
    ```bash
    sudo mkdir -p /opt/exporters && sudo chown lab:lab /opt/exporters && cd /opt/exporters
    umask 077
-   printf 'MYSQLD_EXPORTER_PASSWORD=%s\nMONGO_EXPORTER_PASSWORD=%s\n' "$(openssl rand -base64 24 | tr -d '/+=')" "$(openssl rand -base64 24 | tr -d '/+=')" > .env
+   printf 'MYSQLD_EXPORTER_PASSWORD=%s\nMONGO_EXPORTER_PASSWORD=%s\nPG_EXPORTER_PASSWORD=%s\n' "$(openssl rand -base64 24 | tr -d '/+=')" "$(openssl rand -base64 24 | tr -d '/+=')" "$(openssl rand -base64 24 | tr -d '/+=')" > .env
    grep '^REDIS_PASSWORD=' /opt/redis/.env >> .env
    ```
-   - 확인: `ls -l .env`가 `-rw-------`, `cut -d= -f1 .env`가 이름 3개
+   - 확인: `ls -l .env`가 `-rw-------`, `cut -d= -f1 .env`가 이름 4개
 2. **DB 계정** — 한 줄씩 실행합니다
    ```bash
    cd /opt/mysql
    P=$(grep '^MYSQLD_EXPORTER_PASSWORD=' /opt/exporters/.env | cut -d= -f2-); printf "CREATE USER 'exporter'@'172.%%' IDENTIFIED BY '%s' WITH MAX_USER_CONNECTIONS 3;\nGRANT PROCESS, REPLICATION CLIENT, SELECT ON *.* TO 'exporter'@'172.%%';\n" "$P" | docker compose exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysql -uroot'; unset P
    cd /opt/mongodb
    P=$(grep '^MONGO_EXPORTER_PASSWORD=' /opt/exporters/.env | cut -d= -f2-); docker compose exec -T -e P="$P" mongodb sh -c 'mongosh --quiet -u "$MONGO_INITDB_ROOT_USERNAME" -p "$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin admin --eval "db.createUser({user: \"exporter\", pwd: process.env.P, roles: [{role: \"clusterMonitor\", db: \"admin\"}]}).ok"'; unset P
+   P=$(grep '^PG_EXPORTER_PASSWORD=' /opt/exporters/.env | cut -d= -f2-); printf "CREATE ROLE postgres_exporter LOGIN PASSWORD '%s' CONNECTION LIMIT 3;\nGRANT pg_monitor TO postgres_exporter;\n" "$P" | docker exec -i -u postgres dev-calendar-postgres-postgres-1 psql -q -v ON_ERROR_STOP=1 -d postgres; unset P
+   echo 'host postgres postgres_exporter 172.16.0.0/12 scram-sha-256' | sudo tee -a /opt/calendar-postgres/pg_hba.conf >/dev/null
+   docker exec -u postgres dev-calendar-postgres-postgres-1 psql -Atc "SELECT pg_reload_conf()"
    ```
    - MySQL 확인(exporter와 같은 조건): `docker run --rm --env-file /opt/exporters/.env mysql:8.4.13 sh -c 'MYSQL_PWD="$MYSQLD_EXPORTER_PASSWORD" mysql -h 10.10.24.10 -uexporter -e "SELECT CURRENT_USER();"'`가 `exporter@172.%`
+   - PostgreSQL 확인: `docker exec -u postgres dev-calendar-postgres-postgres-1 psql -Atc "SELECT count(*) FROM pg_hba_file_rules WHERE 'postgres_exporter' = ANY(user_name) AND error IS NULL"`가 `1`, `docker run --rm --env-file /opt/exporters/.env postgres:18.7-bookworm sh -c 'PGPASSWORD="$PG_EXPORTER_PASSWORD" psql -h 10.10.24.10 -U postgres_exporter -d postgres -Atc "SELECT current_user"'`가 `postgres_exporter`. `pg_hba.conf`는 줄을 덧붙이기만 해서(`tee -a`) 컨테이너가 같은 파일을 계속 보고, PostgreSQL은 재시작 없이 다시 읽습니다
    - MongoDB 확인: `docker run --rm --env-file /opt/exporters/.env mongo:8.0.34 sh -c 'mongosh --quiet "mongodb://10.10.24.10:27017/admin" -u exporter -p "$MONGO_EXPORTER_PASSWORD" --authenticationDatabase admin --eval "db.runCommand({serverStatus: 1}).ok"'`가 `1`
 3. **compose.yaml** — 비밀번호는 `${}`로 `.env`에서 읽고, 컨테이너마다 자기 비밀번호만 받습니다
    ```bash
@@ -750,19 +756,35 @@ done
        environment:
          REDIS_ADDR: redis://10.10.24.10:6379
          REDIS_PASSWORD: ${REDIS_PASSWORD}
+
+     postgres-exporter:
+       image: prometheuscommunity/postgres-exporter:v0.19.1
+       restart: unless-stopped
+       mem_limit: 64m
+       ports:
+         - "10.10.24.10:9187:9187"
+       environment:
+         DATA_SOURCE_URI: 10.10.24.10:5432/postgres?sslmode=disable
+         DATA_SOURCE_USER: postgres_exporter
+         DATA_SOURCE_PASS: ${PG_EXPORTER_PASSWORD}
    EOF
    ```
-   - 확인: `grep -c PASSWORD compose.yaml`이 `3`(값은 없음), `docker compose config --quiet`. `--quiet` 없이 치면 비밀번호가 화면에 나옵니다
+   - 확인: `grep -c PASSWORD compose.yaml`이 `4`(값은 없음), `docker compose config --quiet`. `--quiet` 없이 치면 비밀번호가 화면에 나옵니다
 4. **실행** — `docker compose up -d`. 기존 DB 컨테이너는 다른 묶음이라 건드리지 않습니다
-   - 확인: `docker compose ps` 4개 Up, `docker stats --no-stream $(docker compose ps -q)`가 64MiB 안쪽
-5. **클러스터에서 확인 (cp에서)** — 아래가 `mysql_up 1`, `mongodb_up{...} 1`, `redis_up 1`, 숫자 하나
+   - 확인: `docker compose ps` 5개 Up, `docker stats --no-stream $(docker compose ps -q)`가 64MiB 안쪽
+5. **클러스터에서 확인 (cp에서)** — 아래가 `mysql_up 1`, `mongodb_up{...} 1`, `redis_up 1`, `pg_up 1`, 숫자 하나
    ```bash
    curl -s http://10.10.24.10:9104/metrics | grep '^mysql_up'
    curl -s http://10.10.24.10:9216/metrics | grep '^mongodb_up'
    curl -s http://10.10.24.10:9121/metrics | grep '^redis_up'
+   curl -s http://10.10.24.10:9187/metrics | grep '^pg_up'
    curl -s http://10.10.24.10:9100/metrics | grep '^node_memory_MemAvailable_bytes'
    ```
-6. **Prometheus 연결** — `deploy/values/monitoring/values-dev.yaml`의 `additionalScrapeConfigs` PR을 머지하고 monitoring-dev를 동기화합니다(확인받고). Prometheus 화면 Status → Targets에서 `db-vm-*` 4개가 UP
+6. **Prometheus 연결** — `deploy/values/monitoring/values-dev.yaml`의 `additionalScrapeConfigs` PR을 머지하고 monitoring-dev를 동기화합니다(확인받고). Prometheus 화면 Status → Targets에서 `db-vm-*` 5개가 UP
+
+이미 exporter 4개가 돌고 있는 VM에 PostgreSQL만 더할 때(2026-12-17)는 1번의 `printf` 대신 `printf 'PG_EXPORTER_PASSWORD=%s\n' "$(openssl rand -base64 24 | tr -d '/+=')" >> /opt/exporters/.env`로 한 줄만 덧붙이고, 2번의 PostgreSQL 세 줄, 3번 compose.yaml 교체, 4번(`docker compose up -d`는 바뀐 postgres-exporter만 새로 띄움), 5번 순서로 합니다.
+
+PostgreSQL 본체(`/opt/calendar-postgres`)는 2026-12-08에 설치됐고 12-09에 #292에서 확정됐습니다. 이 문서에는 설치 절차가 아직 없습니다. 지금 알 수 있는 것: `postgres:18.7-bookworm`, 메모리 상한 768MB, `shared_buffers=128MB`, `max_connections=30`, DB `calendar_service` · `meeting_service`, `pg_hba.conf`로 앱 계정은 w1 · w2 · 127.0.0.1에서만 SCRAM, 관리자는 컨테이너 안 `postgres`(peer)만.
 
 ## DB VM (prod exporter)
 
@@ -937,6 +959,25 @@ Secret의 존재 여부만 확인하고 실제 웹후크 URL은 출력하지 않
 
 Secret은 클러스터에 별도로 생성하며 GitOps 배포 대상에
 실제 웹후크 URL을 포함하지 않습니다.
+
+
+## Alertmanager 예비 메일 Secret (dev)
+
+Discord 대신 받을 예비 경로(#391)로 공용 Gmail `hellocloud.alerts@gmail.com`을 씁니다. Alertmanager가 Gmail로 메일을 보내려면 이 계정의 **앱 비밀번호**(2단계 인증을 켠 뒤 만드는 16자리)가 필요합니다. 계정 비밀번호와 앱 비밀번호는 Git · 문서 · 채팅에 남기지 않습니다. 계정 관리: 김기선(12/16 팀 결정).
+
+dev 클러스터 control plane에서 실행합니다. 화면 공유 중에는 실행하지 않습니다.
+
+```bash
+read -r -s -p "Gmail 앱 비밀번호(16자리, 띄어쓰기 없이): " APP_PASSWORD
+echo
+printf '%s' "$APP_PASSWORD" |
+  kubectl -n monitoring create secret generic ideaconnection-alert-email --from-file=password=/dev/stdin
+unset APP_PASSWORD
+```
+
+확인은 이름만 봅니다: `kubectl -n monitoring get secret ideaconnection-alert-email`. 앱 비밀번호를 바꿨으면 Secret을 지우고 같은 방법으로 다시 만듭니다(확인받고).
+
+관련 설정: `deploy/manifests/monitoring/dev/ideaconnection-email.yaml`, 설명은 `docs/observability.md` "Alertmanager → 예비 메일".
 
 ## Alertmanager 앱 채팅 웹훅 (dev)
 

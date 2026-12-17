@@ -43,18 +43,21 @@ for app in user-service file-service chat-service web board-service calendar-ser
   fi
 done
 
-# 일반 서비스 검사와 별도로 file-service 카나리 구성을 렌더링합니다.
-canary_args=(
-  --namespace ideaconnection-dev
-  -f "$DEPLOY_DIR/values/file-service/values.yaml"
-  -f "$DEPLOY_DIR/values/file-service/values-dev.yaml"
-  -f "$DEPLOY_DIR/values/file-service/values-canary-dev.yaml"
-)
+# 일반 서비스 검사와 별도로 dev 카나리 구성을 렌더링합니다.
 canary_chart="$DEPLOY_DIR/charts/spring-service"
-helm lint "$canary_chart" --strict "${canary_args[@]}"
-if [[ -n "${HELM_RENDER_OUTPUT_DIR:-}" ]]; then
-  helm template file-service-canary-test "$canary_chart" "${canary_args[@]}" \
-    > "$HELM_RENDER_OUTPUT_DIR/file-service-canary-test-dev.yaml"
-else
-  helm template file-service-canary-test "$canary_chart" "${canary_args[@]}"
-fi
+for canary_app in file-service document-service; do
+  canary_release="${canary_app}-canary-test"
+  canary_args=(
+    --namespace ideaconnection-dev
+    -f "$DEPLOY_DIR/values/$canary_app/values.yaml"
+    -f "$DEPLOY_DIR/values/$canary_app/values-dev.yaml"
+    -f "$DEPLOY_DIR/values/$canary_app/values-canary-dev.yaml"
+  )
+  helm lint "$canary_chart" --strict "${canary_args[@]}"
+  if [[ -n "${HELM_RENDER_OUTPUT_DIR:-}" ]]; then
+    helm template "$canary_release" "$canary_chart" "${canary_args[@]}" \
+      > "$HELM_RENDER_OUTPUT_DIR/$canary_release-dev.yaml"
+  else
+    helm template "$canary_release" "$canary_chart" "${canary_args[@]}"
+  fi
+done

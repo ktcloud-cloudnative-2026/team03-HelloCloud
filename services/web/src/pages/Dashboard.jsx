@@ -44,6 +44,17 @@ function Dashboard({ organization, onBack, onLeave, onRename }) {
   const [renaming, setRenaming] = useState(false)
   const [activeMenu, setActiveMenu] = useState('dashboard')
   const [meetingsEnabled, setMeetingsEnabled] = useState(false)
+  const [collaborationEnabled, setCollaborationEnabled] = useState(false)
+  useEffect(() => {
+    const controller = new AbortController()
+    fetch('/features/collaboration.json', { cache: 'no-store', signal: controller.signal })
+      .then((response) => response.ok && response.json())
+      .then((enabled) => {
+        if (!controller.signal.aborted) setCollaborationEnabled(enabled === true)
+      })
+      .catch(() => {})
+    return () => controller.abort()
+  }, [])
   useEffect(() => {
     if (!window.isSecureContext) return
     const controller = new AbortController()
@@ -136,7 +147,7 @@ function Dashboard({ organization, onBack, onLeave, onRename }) {
         <div className="dashboard-sidebar-label">WORKSPACE</div>
 
         <nav className="dashboard-navigation" aria-label="워크스페이스 메뉴">
-          {workspaceMenu(meetingsEnabled).map((item) => (
+          {workspaceMenu(meetingsEnabled, collaborationEnabled).map((item) => (
             <button
               key={item.id}
               type="button"
@@ -358,7 +369,7 @@ function Dashboard({ organization, onBack, onLeave, onRename }) {
           ) : activeMenu === 'files' ? (
             <FileManager key={organization.id} orgId={organization.id} organizationRole={organization.role} />
           ) : activeMenu === 'chat' ? (
-            <ChatPage key={organization.id} organization={organization} initialSource={chatSource} />
+            <ChatPage key={organization.id} organization={organization} initialSource={chatSource} cardCreationEnabled={collaborationEnabled} />
           ) : activeMenu === 'notifications' ? (
             <NotificationsPage key={organization.id} orgId={organization.id} />
           ) : activeMenu === 'meetings' ? (
@@ -371,6 +382,8 @@ function Dashboard({ organization, onBack, onLeave, onRename }) {
             </Suspense>
           ) : activeMenu === 'members' ? (
             <MemberList key={me?.displayName} organization={organization} onLeave={onLeave} />
+          ) : !collaborationEnabled ? (
+            <section><h2>{menuLabel(activeMenu)}</h2><p>준비 중</p></section>
           ) : (
             <TeamWork
               key={`${organization.id}:${activeMenu}`}
