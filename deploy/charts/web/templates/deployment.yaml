@@ -14,10 +14,9 @@ spec:
       app.kubernetes.io/instance: {{ .Release.Name }}
   template:
     metadata:
-      {{- if eq .Values.meetingMenuEnabled true }}
       annotations:
-        ideaconnection.io/meeting-menu: "true"
-      {{- end }}
+        ideaconnection.io/meeting-menu: {{ .Values.meetingMenuEnabled | quote }}
+        ideaconnection.io/collaboration: {{ .Values.collaborationEnabled | quote }}
       labels:
         app.kubernetes.io/name: {{ .Chart.Name }}
         app.kubernetes.io/instance: {{ .Release.Name }}
@@ -32,14 +31,15 @@ spec:
       volumes:
         - name: tmp
           emptyDir: {}
-      {{- if eq .Values.meetingMenuEnabled true }}
         - name: meeting-menu
           downwardAPI:
             items:
               - path: meetings.json
                 fieldRef:
                   fieldPath: metadata.annotations['ideaconnection.io/meeting-menu']
-      {{- end }}
+              - path: collaboration.json
+                fieldRef:
+                  fieldPath: metadata.annotations['ideaconnection.io/collaboration']
       containers:
         - name: {{ .Chart.Name }}
           image: {{ printf "%s:%s" (required "image.repository is required" .Values.image.repository) (required "image.tag is required" .Values.image.tag) | quote }}
@@ -47,11 +47,9 @@ spec:
           volumeMounts:
             - name: tmp
               mountPath: /tmp
-      {{- if eq .Values.meetingMenuEnabled true }}
             - name: meeting-menu
               mountPath: /usr/share/nginx/html/features
               readOnly: true
-      {{- end }}
           ports:
             - name: http
               containerPort: {{ .Values.containerPort }}

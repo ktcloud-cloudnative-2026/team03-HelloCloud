@@ -1,3 +1,4 @@
+collaborationEnabled: false
 replicaCount: 2
 # 외부 미디어와 실제 회의 입장 검증 후 켠다.
 meetingMenuEnabled: false
