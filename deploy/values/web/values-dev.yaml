@@ -1,3 +1,4 @@
+collaborationEnabled: true
 replicaCount: 1
 image:
   tag: "43819d9"
