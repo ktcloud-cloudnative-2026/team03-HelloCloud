@@ -108,6 +108,7 @@ docker compose up -d
 | | [ERD](docs/erd/) | 서비스별 DB |
 | | [심화 프로젝트 ERD](docs/advanced/erd/) | 신규 서비스 5개 DB · 기존 변경분 |
 | | [서비스 간 호출 안정성 기준](docs/advanced/resilience.md) | 제한 시간 · 다시 시도 · 차단기 배치 기준 |
+| | [민감 데이터 흐름과 보호 대상](docs/advanced/data-flow.md) | 저장 위치 · 지나가는 곳 · 보호 방법 |
 | | [관측 설계](docs/observability.md) | 지표 · 로그 · 알림 |
 | 협업 | [역할](docs/roles.md) | 서비스 담당 · 공통 영역 담당 |
 | | [공통 규칙](docs/conventions.md) | Git 전략 · 코드 규칙 · 비밀값 |
