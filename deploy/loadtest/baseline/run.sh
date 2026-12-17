@@ -158,6 +158,41 @@ def metric_values(name):
     metric = metrics[name]
     return metric.get("values", metric)
 
+# SC-03: HTTP 429 구간별 발생 건수
+http_429_metrics = {
+    "total": "baseline_http_429_total",
+    "warmup": "baseline_http_429_warmup",
+    "measurement": "baseline_http_429_load",
+    "rampdown": "baseline_http_429_rampdown",
+    "auth": "baseline_http_429_auth",
+    "setup": "baseline_http_429_setup",
+}
+
+http_429_counts = {}
+
+for label, name in http_429_metrics.items():
+    metric = metrics.get(name, {})
+    values = metric.get("values", metric)
+    count = values.get("count")
+
+    http_429_counts[label] = count
+    print(f"HTTP 429 {label}: {count if count is not None else 'N/A'}")
+
+# 정상 종료한 측정은 모든 집계 지표가 존재해야 한다.
+if k6_exit_code == 0:
+    if any(count is None for count in http_429_counts.values()):
+        raise ValueError("HTTP 429 metrics are missing")
+
+    breakdown_total = sum(
+        count for label, count in http_429_counts.items()
+        if label != "total"
+    )
+
+    if http_429_counts["total"] != breakdown_total:
+        raise ValueError("HTTP 429 metric counts do not match")
+
+    if http_429_counts["total"] != 0:
+        raise ValueError("HTTP 429 responses detected")
 
 requests = metric_values("baseline_requests")["count"]
 duration = metric_values("baseline_duration")
