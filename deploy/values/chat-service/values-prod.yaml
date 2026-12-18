@@ -1,3 +1,12 @@
 replicaCount: 2
 image:
-  tag: "6176e21"
+  tag: "abd3d1e"
+extraEnv:
+  - name: BOARD_SERVICE_URL
+    value: http://board-service
+  - name: CHAT_ALERT_TOKEN
+    valueFrom:
+      secretKeyRef:
+        name: chat-service-env
+        key: CHAT_ALERT_TOKEN
+        optional: true
