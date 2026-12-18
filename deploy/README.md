@@ -697,7 +697,7 @@ dev 이미지 태그는 채워져 있고 GHCR 이미지는 공개입니다. 기�
 **운영 클러스터의 Argo CD**에서 사용할 앱입니다. main의 기존 차트와 공통 values,
 각 `values-prod.yaml`을 읽어 `ideaconnection-prod`에 배포합니다.
 앱 파일을 dev 클러스터에 등록하면 그곳에 운영 이름의 namespace가 생기므로 등록하지 않습니다.
-현재는 로컬 초안·검사 단계이며 운영 앱 등록·Secret 생성·실제 배포는 하지 않았습니다.
+운영 웹과 기존 서비스는 등록되어 있습니다. 칸반·캘린더·알림·공동 문서의 등록은 아래 협업 서비스 절차를 따릅니다.
 
 ### 이미지와 배포 전 조건
 
@@ -919,8 +919,30 @@ kubectl apply -f https://raw.githubusercontent.com/ktcloud-cloudnative-2026/team
 kubectl apply -f https://raw.githubusercontent.com/ktcloud-cloudnative-2026/team03-HelloCloud/main/deploy/argocd/services/chat-service-prod.yaml
 ```
 
-이 명령은 선행 조건이 충족된 단계에서만 실행합니다. 현재 Secret·버킷 초기화,
-실제 서비스 기동과 외부 HTTPS 연결 검증은 진행 중입니다.
+이 명령은 신규 환경에서 선행 조건을 충족한 뒤 실행합니다.
+
+### 운영 협업 서비스 등록
+
+1. 운영 컨텍스트에서 `kubectl top nodes`로 워커 여유를 확인합니다. 네 파드의 요청량은 CPU 약 400m, 메모리 약 896Mi입니다. 각 서비스의 운영 DB와 Secret을 확인합니다.
+2. 알림 디렉터리 토큰을 운영 `user-service-env`와 `notification-service-env`에 동일하게 설정합니다. 기존 user-service 파드는 환경 변수를 시작할 때 읽으므로, 토큰 준비 후 아래 명령으로 롤링 재시작합니다.
+
+```bash
+kubectl -n ideaconnection-prod rollout restart deployment/user-service
+kubectl -n ideaconnection-prod rollout status deployment/user-service
+```
+
+3. 머지된 main의 저장소 루트에서 아래 순서로 앱을 등록합니다. 다음 앱은 앞의 Deployment가 Ready가 된 뒤 등록합니다. 캘린더보다 알림을 먼저 준비합니다.
+
+```bash
+set -e
+for svc in board-service notification-service calendar-service document-service; do
+  kubectl apply -f "deploy/argocd/services/${svc}-prod.yaml"
+  kubectl -n argocd wait "application/${svc}-prod" --for=jsonpath='{.status.sync.status}'=Synced --timeout=180s
+  kubectl -n ideaconnection-prod rollout status "deployment/${svc}" --timeout=180s
+done
+```
+
+4. Gateway 경로의 Accepted와 ResolvedRefs를 확인합니다. 운영 로그인 계정으로 칸반 카드와 채팅 연동, 캘린더 일정, 앱 알림, 공동 문서 WebSocket을 검증합니다. 검증 후 웹의 협업 메뉴 설정을 켭니다. 외부 캘린더·메일 연동과 장애 알림 수신처는 운영 설정이 준비된 뒤 별도로 검증합니다.
 
 운영 저장소 인증은 `deploy/cluster/scripts/prepare-prod-storage-secret.py`로 준비합니다.
 `--check`는 구조만 검사하며 서버를 바꾸지 않습니다. 실제 실행 시 운영 노드 3개의
