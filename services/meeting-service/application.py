@@ -1,12 +1,14 @@
 import asyncio
 from contextlib import asynccontextmanager
 from datetime import timedelta
+import logging
 import os
 from urllib.parse import quote
 from uuid import UUID, uuid4
 
 from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from aiohttp import ClientTimeout
 import httpx
 import jwt
 from livekit import api
@@ -71,9 +73,15 @@ async def lifespan(app):
                 );
             """)
         recovery = asyncio.create_task(recover_pending_transcripts()) if app.state.redis else None
+        membership_monitor = (
+            asyncio.create_task(monitor_membership()) if os.getenv("MEETING_MEMBERSHIP_TOKEN") else None
+        )
         try:
             yield
         finally:
+            if membership_monitor:
+                membership_monitor.cancel()
+                await asyncio.gather(membership_monitor, return_exceptions=True)
             if recovery:
                 recovery.cancel()
                 try:
@@ -149,6 +157,90 @@ def livekit_config():
     return settings
 
 
+async def active_member(org_id, identity):
+    token = os.getenv("MEETING_MEMBERSHIP_TOKEN")
+    if not token:
+        raise HTTPException(503, "회의 권한 확인 설정이 필요합니다.")
+    root = os.getenv("USER_SERVICE_URL", "http://user-service")
+    path = f"/internal/users/orgs/{org_id}/meeting-members/{quote(identity, safe='')}"
+    response = await app.state.http.get(root + path, headers={"X-Meeting-Token": token})
+    response.raise_for_status()
+    result = response.json()
+    if not isinstance(result.get("member"), bool):
+        raise ValueError("Invalid membership response")
+    return result["member"]
+
+
+@app.get("/internal/meetings/admit/{signal_path:path}")
+async def admit(request: Request, signal_path: str):
+    if signal_path.split("/", 1)[0] != "rtc":
+        raise HTTPException(404)
+    header = request.headers.get("authorization", "")
+    query_tokens = request.query_params.getlist("access_token")
+    authorization = request.headers.getlist("authorization")
+    if len(query_tokens) > 1 or len(authorization) > 1:
+        raise HTTPException(401, "회의 입장권이 올바르지 않습니다.")
+    query_token = query_tokens[0] if query_tokens else ""
+    header_token = header[7:] if header.lower().startswith("bearer ") else ""
+    if header and (not header_token or (query_token and query_token != header_token)):
+        raise HTTPException(401, "회의 입장권이 올바르지 않습니다.")
+    token = header_token or query_token
+    _, _, key, secret = livekit_config()
+    try:
+        claims = api.TokenVerifier(key, secret).verify(token or "")
+        grant = claims.video
+        if not claims.identity or not grant or not grant.room_join or not grant.room.startswith("idcn-"):
+            raise ValueError("Invalid room grant")
+        meeting_id = UUID(grant.room[5:])
+        if room_name(meeting_id) != grant.room:
+            raise ValueError("Invalid room name")
+    except (jwt.PyJWTError, ValueError, TypeError, AttributeError) as error:
+        raise HTTPException(401, "회의 입장권이 올바르지 않습니다.") from error
+    async with database() as connection:
+        meeting = await find(connection, meeting_id)
+    try:
+        if meeting["ended_at"] or not await active_member(meeting["org_id"], claims.identity):
+            raise HTTPException(403, "회의 접근 권한이 없습니다.")
+    except (httpx.HTTPError, ValueError) as error:
+        raise HTTPException(503, "조직 소속을 확인할 수 없습니다.") from error
+    return Response(status_code=200)
+
+
+async def evict_removed_members():
+    address, _, key, secret = livekit_config()
+    async with database() as connection:
+        rows = await connection.execute("select id, org_id from meetings where room_created and ended_at is null")
+        organizations = {room_name(row["id"]): row["org_id"] for row in await rows.fetchall()}
+    if not organizations:
+        return
+    async with api.LiveKitAPI(address, key, secret, timeout=ClientTimeout(total=3)) as livekit:
+        rooms = await livekit.room.list_rooms(api.ListRoomsRequest(names=list(organizations)))
+        for room in rooms.rooms:
+            try:
+                participants = await livekit.room.list_participants(api.ListParticipantsRequest(room=room.name))
+            except (api.TwirpError, TimeoutError):
+                logging.getLogger(__name__).warning("Unable to list meeting participants", exc_info=True)
+                continue
+            for participant in participants.participants:
+                if participant.kind != participant.STANDARD:
+                    continue
+                try:
+                    if not await active_member(organizations[room.name], participant.identity):
+                        await livekit.room.remove_participant(api.RoomParticipantIdentity(
+                            room=room.name, identity=participant.identity,
+                        ))
+                except (httpx.HTTPError, ValueError, api.TwirpError, TimeoutError):
+                    logging.getLogger(__name__).warning("Meeting membership reconciliation failed", exc_info=True)
+
+async def monitor_membership():
+    while True:
+        try:
+            await evict_removed_members()
+        except Exception:
+            logging.getLogger(__name__).exception("Meeting membership monitor failed")
+        await asyncio.sleep(3)
+
+
 def room_egress(name):
     if os.getenv("MEETING_RECORDING_ENABLED") == "false":
         return None
@@ -192,7 +284,6 @@ async def recover_pending_transcripts():
         except asyncio.CancelledError:
             raise
         except Exception:
-            import logging
             logging.exception("Failed to enqueue pending meeting transcripts")
         await asyncio.sleep(10)
 
