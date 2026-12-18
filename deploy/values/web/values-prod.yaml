@@ -3,4 +3,4 @@ replicaCount: 2
 # 시연용으로 켭니다. #398 완료 전에는 시연 종료 직후 끕니다.
 meetingMenuEnabled: true
 image:
-  tag: "0172f26"
+  tag: "f45d5f7"
