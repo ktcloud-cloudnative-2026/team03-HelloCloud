@@ -1,0 +1,5 @@
+replicaCount: 1
+serviceAccount:
+  create: true
+image:
+  tag: "8f6f662"
