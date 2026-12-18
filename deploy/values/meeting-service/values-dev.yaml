@@ -17,4 +17,4 @@ extraEnv:
   - name: MEETING_RECORDING_ENABLED
     value: "false"
 image:
-  tag: 43819d9
+  tag: 749f23c
