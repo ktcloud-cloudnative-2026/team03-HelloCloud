@@ -1,0 +1,18 @@
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: SecurityPolicy
+metadata:
+  name: livekit-membership
+  namespace: ideaconnection-prod
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: livekit-route
+  extAuth:
+    timeout: 3s
+    statusOnError: 503
+    http:
+      path: /internal/meetings/admit
+      backendRefs:
+        - name: meeting-service
+          port: 80
