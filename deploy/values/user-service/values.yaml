@@ -48,6 +48,12 @@ env:
         name: user-service-env
         key: REDIS_PASSWORD
         optional: true
+  - name: MEETING_MEMBERSHIP_TOKEN
+    valueFrom:
+      secretKeyRef:
+        name: user-service-env
+        key: MEETING_MEMBERSHIP_TOKEN
+        optional: true
   - name: NOTIFICATION_DIRECTORY_TOKEN
     valueFrom:
       secretKeyRef:

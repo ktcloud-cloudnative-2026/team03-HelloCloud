@@ -1,3 +1,3 @@
 replicaCount: 2
 image:
-  tag: "738af54"
+  tag: "749f23c"

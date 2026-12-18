@@ -11,7 +11,7 @@ RUN ./gradlew :common:check :user-service:check -x :user-service:test --no-daemo
 
 FROM eclipse-temurin:17.0.21_9-jre-noble
 RUN apt-get update \
- && apt-get install -y --no-install-recommends --only-upgrade libc-bin libc6 locales \
+ && apt-get install -y --no-install-recommends --only-upgrade libc-bin libc6 locales login passwd \
  && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY --from=build /workspace/user-service/build/libs/user-service.jar app.jar
