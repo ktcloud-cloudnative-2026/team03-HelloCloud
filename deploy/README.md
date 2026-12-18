@@ -354,8 +354,8 @@ node-exporter(노드 지표), kube-state-metrics(쿠버네티스 상태 지표)�
 - 저장: Prometheus만 `local-path` 5Gi, 보관 7일 · 4GB(12/9 3일에서 늘림, #298). 크기를 나중에 못 늘려서 보관 기간과 용량을 함께 묶습니다
 - 수집: `app.kubernetes.io/name: spring-service` 이름표가 붙은 Service의 `http` 포트 `/metrics`를 모읍니다(user, file).
   공용 차트는 고치지 않습니다
-- DB VM: 클러스터 밖이라 `values/monitoring/values-dev.yaml`에 exporter 주소 4개를 직접 적습니다(`db-vm-node`, `db-vm-mysql`,
-  `db-vm-mongodb`, `db-vm-redis`, 꼬리표 `vm=t4-db`). exporter 설치는 `cluster/README.md`의 "DB VM (dev exporter)"
+- DB VM: 클러스터 밖이라 `values/monitoring/values-dev.yaml`에 exporter 주소 5개를 직접 적습니다(`db-vm-node`, `db-vm-mysql`,
+  `db-vm-mongodb`, `db-vm-redis`, `db-vm-postgres`, 꼬리표 `vm=t4-db`). exporter 설치는 `cluster/README.md`의 "DB VM (dev exporter)"
 - 부하 발생기 VM: 같은 방식으로 `loadgen-node`(10.10.24.40:9100, 꼬리표 `vm=t3-loadgen`, #309). 설치는 `cluster/README.md`의 "부하 발생기 VM"
 - 끈 것: kubeadm은 controller-manager · scheduler · etcd · kube-proxy 지표를 127.0.0.1에만 열어서
   수집이 항상 실패하므로 끕니다
@@ -466,8 +466,8 @@ kubectl apply -f https://raw.githubusercontent.com/ktcloud-cloudnative-2026/team
 prod 클러스터의 Argo CD에만 등록하고, 자동 동기화는 켜지 않습니다.
 
 - 공통 values의 수집 설정이 `ideaconnection-prod`의 user · file · chat도 그대로 모읍니다
-- `values/monitoring/values-prod.yaml`: Prometheus `local-path` 5Gi, 보관 7일 · 4GB. prod DB VM(.20) exporter 4개
-  (`vm=t4-prod-db`)를 모읍니다. 설치는 `cluster/README.md`의 "DB VM (prod exporter)"(11/25 설치, db-vm 4개 up)
+- `values/monitoring/values-prod.yaml`: Prometheus `local-path` 5Gi, 보관 7일 · 4GB. prod DB VM(.20) exporter 5개
+  (`vm=t4-prod-db`)를 모읍니다. 설치는 `cluster/README.md`의 "DB VM (prod exporter)"(11/25 설치, db-vm 4개 up. PostgreSQL은 12/17 추가, #391)
 - `manifests/monitoring/prod`: dev와 같은 5xx 에러율 경보(5분간 5% 초과)를 `ideaconnection-prod`에 걸고, **prod 전용 Discord 채널**로 보냅니다.
   dev 채널(`#alertmanager-관리`)과 섞이지 않게 나눴습니다. 웹후크 Secret(`ideaconnection-discord-webhook`)을 prod cp에 **먼저** 만들고 동기화합니다.
   Secret이 없으면 Alertmanager가 이 설정을 건너뜁니다
