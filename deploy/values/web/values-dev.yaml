@@ -1,4 +1,4 @@
 collaborationEnabled: true
 replicaCount: 1
 image:
-  tag: "0172f26"
+  tag: "f45d5f7"
