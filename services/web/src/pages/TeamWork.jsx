@@ -37,6 +37,69 @@ function Timeline({ items }) {
   )
 }
 
+const calendarDay = new Intl.DateTimeFormat('sv-SE', {
+  timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit',
+})
+const calendarTime = new Intl.DateTimeFormat('sv-SE', {
+  timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+})
+const weekDays = ['일', '월', '화', '수', '목', '금', '토']
+
+function localDateTime(value) {
+  const date = new Date(value)
+  return calendarDay.format(date) + 'T' + calendarTime.format(date)
+}
+
+function MonthCalendar({ month, items, renderItem, onAdd, pending }) {
+  const [selected, setSelected] = useState(null)
+  const start = Date.parse(month)
+  const firstWeekday = new Date(start).getUTCDay()
+  const today = calendarDay.format(new Date())
+  const days = []
+  for (let time = start; new Date(time).toISOString().slice(0, 7) === month.slice(0, 7); time += day) {
+    const date = new Date(time).toISOString().slice(0, 10)
+    const from = Date.parse(date + 'T00:00+09:00')
+    const events = items.filter((item) => Date.parse(item.startsAt) < from + day && Date.parse(item.endsAt) > from)
+      .sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt))
+    days.push({ date, events })
+  }
+  const current = days.find(({ date }) => date === selected)
+    ?? days.find(({ date }) => date === today) ?? days[0]
+
+  return (
+    <div className="team-work-calendar">
+      <div className="team-work-calendar-grid" aria-label={month.slice(0, 7) + ' 월간 달력'}>
+        {weekDays.map((label) => <span className="team-work-weekday" key={label}>{label}</span>)}
+        {Array.from({ length: firstWeekday }, (_, index) => <span key={index} aria-hidden="true" />)}
+        {days.map(({ date, events }) => (
+          <button type="button" key={date} aria-label={date + ' 일정 ' + events.length + '개'}
+            aria-current={date === today ? 'date' : undefined} aria-pressed={date === current.date}
+            onClick={() => setSelected(date)}>
+            <span className="team-work-calendar-date">
+              <strong>{Number(date.slice(-2))}</strong>
+              {events.length > 0 && <span className="team-work-calendar-count" aria-hidden="true">{events.length}</span>}
+            </span>
+            {events.slice(0, 2).map((event) => (
+              <span key={event.id} className="team-work-calendar-event" title={event.title}>
+                {calendarDay.format(new Date(event.startsAt)) === date && calendarTime.format(new Date(event.startsAt)) + ' '}
+                {event.title}
+              </span>
+            ))}
+            {events.length > 2 && <span className="team-work-calendar-more">+{events.length - 2}</span>}
+          </button>
+        ))}
+      </div>
+      <section className="team-work-calendar-agenda" aria-label="선택한 날 일정">
+        <div className="team-work-actions team-work-calendar-detail">
+          <h2>{Number(current.date.slice(5, 7))}월 {Number(current.date.slice(-2))}일 일정</h2>
+          <button type="button" disabled={pending} onClick={() => onAdd(current.date)}>이 날짜에 추가</button>
+        </div>
+        <ul>{current.events.length ? current.events.map((item) => renderItem(item)) : <li>등록된 일정이 없어요.</li>}</ul>
+      </section>
+    </div>
+  )
+}
+
 function monthStart(offset) {
   const [year, month] = new Intl.DateTimeFormat('sv-SE', {
     timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit',
@@ -178,7 +241,7 @@ export default function TeamWork({ orgId, calendar, userId, owner, onOpenSource 
     return (
       <li key={item.id}>
         <strong>{item.title}</strong>
-        {calendar ? <p>{item.startsAt.slice(0, 16).replace('T', ' ')} ~ {item.endsAt.slice(0, 16).replace('T', ' ')} {item.room}{item.reminderMinutesBefore > 0 && ' · ' + item.reminderMinutesBefore + '분 전 알림'}</p> : (
+        {calendar ? <p>{localDateTime(item.startsAt).replace('T', ' ')} ~ {localDateTime(item.endsAt).replace('T', ' ')} {item.room}{item.reminderMinutesBefore > 0 && ' · ' + item.reminderMinutesBefore + '분 전 알림'}</p> : (
           <>{item.description && <p>{item.description}</p>}{assignee && <p>담당자 {assignee.displayName}</p>}</>
         )}
         {!calendar && item.sourceMessageId && (
@@ -190,7 +253,7 @@ export default function TeamWork({ orgId, calendar, userId, owner, onOpenSource 
           {!calendar && next && <button type="button" disabled={pending}
             onClick={() => { void swap(item.id, next.id) }}>아래로</button>}
           <button type="button" disabled={pending} onClick={() => setForm(calendar ? {
-            id: item.id, title: item.title, room: item.room, startsAt: item.startsAt.slice(0, 16), endsAt: item.endsAt.slice(0, 16),
+            id: item.id, title: item.title, room: item.room, startsAt: localDateTime(item.startsAt), endsAt: localDateTime(item.endsAt),
             reminderMinutesBefore: String(item.reminderMinutesBefore ?? 10),
           } : { ...item, assigneeId: item.assigneeId ?? '', startDate: item.startDate ?? '', dueDate: item.dueDate ?? '' })}>수정</button>
           <button type="button" disabled={pending} onClick={() => {
@@ -203,7 +266,7 @@ export default function TeamWork({ orgId, calendar, userId, owner, onOpenSource 
 
   const items = result?.query === query ? result.items ?? [] : []
   return (
-    <section className="team-work">
+    <section className={calendar ? 'team-work calendar-page' : 'team-work'}>
       <header className="team-work-actions">
         <h1>{calendar ? '캘린더' : '칸반 보드'}</h1>
         {!calendar && (
@@ -228,7 +291,7 @@ export default function TeamWork({ orgId, calendar, userId, owner, onOpenSource 
           <strong>{month.slice(0, 7)}</strong>
           <button type="button" onClick={() => setOffset(offset + 1)}>다음 달</button>
         </>}
-        <button type="button" disabled={pending} onClick={() => setForm(calendar ? entry : card)}>
+        <button type="button" className="team-work-primary" disabled={pending} onClick={() => setForm(calendar ? entry : card)}>
           {calendar ? '일정 추가' : '카드 추가'}
         </button>
       </header>
@@ -270,14 +333,15 @@ export default function TeamWork({ orgId, calendar, userId, owner, onOpenSource 
               </select></label>
             </>}
             <div className="team-work-actions">
-              <button type="submit">저장</button>
+              <button type="submit" className="team-work-primary">저장</button>
               <button type="button" onClick={() => setForm(null)}>취소</button>
             </div>
           </fieldset>
         </form>
       )}
       {calendar ? (
-        <ul>{items.map(renderItem)}{result?.items && !items.length && <li>등록된 일정이 없어요.</li>}</ul>
+        <MonthCalendar key={month} month={month} items={items} renderItem={renderItem} pending={pending}
+          onAdd={(date) => setForm({ ...entry, startsAt: date + 'T09:00', endsAt: date + 'T10:00' })} />
       ) : timeline ? <Timeline items={items} /> : (
         <div className="team-work-board">
           {Object.entries(stages).map(([stage, label]) => (
