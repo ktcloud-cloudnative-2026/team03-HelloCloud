@@ -888,7 +888,7 @@ prod DB VM의 PostgreSQL은 meeting 전용(`prod-meeting-postgres-postgres-1`, `
    - 컨테이너는 이 파일을 `/etc/pg_hba.conf`로 읽기 전용 연결해서, 파일을 고친 뒤 `SELECT pg_reload_conf()`로 반영합니다(재시작 없음)
    - 확인: `pg_hba_file_rules`에서 이 줄의 `error`가 비어 있음
 5. **prod cp에서 확인 (김기선)** — exporter는 스크랩마다 다시 접속하므로 재시작 없이 `curl -s http://10.10.24.20:9187/metrics | grep '^pg_up'`가 `pg_up 1`. `docker compose logs --since 5m postgres-exporter | grep -iE 'error|denied'`가 비어 있음
-6. **Prometheus 연결** — 이 절과 같은 PR의 `values-prod.yaml`(`db-vm-postgres`)을 머지하고 monitoring-prod를 동기화합니다(확인받고). Targets에 `db-vm-*` 5개 UP
+6. **Prometheus 연결** — #411에서 추가한 `values-prod.yaml` 수집 설정(`db-vm-postgres`)을 머지하고 monitoring-prod를 동기화합니다(확인받고). Targets에 `db-vm-*` 5개 UP
    - 결과(12/21): `pg_up 1`, monitoring-prod 동기화 뒤 `up{job=~"db-vm-.*"}` 5개 모두 1
 
 prod 경보(DB 멈춤 포함)는 장애 대응 훈련 뒤 prod 경보를 dev 방식으로 바꿀 때 함께 넣습니다(#391).
