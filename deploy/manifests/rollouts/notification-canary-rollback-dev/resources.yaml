@@ -1,0 +1,293 @@
+# Generated from the service Helm chart and dev canary values.
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: notification-service-canary-rollback-test-stable
+  namespace: ideaconnection-dev
+  labels:
+    app.kubernetes.io/name: spring-service
+    app.kubernetes.io/instance: notification-service-canary-rollback-test
+spec:
+  selector:
+    app.kubernetes.io/name: spring-service
+    app.kubernetes.io/instance: notification-service-canary-rollback-test
+  ports:
+  - name: http
+    port: 80
+    targetPort: http
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: notification-service-canary-rollback-test-canary
+  namespace: ideaconnection-dev
+  labels:
+    app.kubernetes.io/name: spring-service
+    app.kubernetes.io/instance: notification-service-canary-rollback-test
+spec:
+  selector:
+    app.kubernetes.io/name: spring-service
+    app.kubernetes.io/instance: notification-service-canary-rollback-test
+  ports:
+  - name: http
+    port: 80
+    targetPort: http
+---
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: notification-service-canary-rollback-test-internal-callers
+  namespace: ideaconnection-dev
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/instance: notification-service-canary-rollback-test
+  action: DENY
+  rules:
+  - from:
+    - source:
+        notServiceAccounts:
+        - ideaconnection-dev/calendar-service
+        - monitoring/monitoring-kube-prometheus-alertmanager
+    to:
+    - operation:
+        ports:
+        - '8085'
+        paths:
+        - "/internal"
+        - "/internal/*"
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: notification-service-canary-rollback-test
+  namespace: ideaconnection-dev
+spec:
+  parentRefs:
+  - name: hellocloud-gateway
+  hostnames:
+  - ds04-notification-rollback.hellocloud.test
+  rules:
+  - matches:
+    - path:
+        type: PathPrefix
+        value: "/api/notifications"
+    backendRefs:
+    - name: notification-service-canary-rollback-test-stable
+      port: 80
+      weight: 100
+    - name: notification-service-canary-rollback-test-canary
+      port: 80
+      weight: 0
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Rollout
+metadata:
+  name: notification-service-canary-rollback-test
+  namespace: ideaconnection-dev
+  labels:
+    app.kubernetes.io/name: spring-service
+    app.kubernetes.io/instance: notification-service-canary-rollback-test
+spec:
+  replicas: 1
+  strategy:
+    canary:
+      stableService: notification-service-canary-rollback-test-stable
+      canaryService: notification-service-canary-rollback-test-canary
+      trafficRouting:
+        plugins:
+          argoproj-labs/gatewayAPI:
+            httpRoute: notification-service-canary-rollback-test
+      steps:
+      - setWeight: 10
+      - pause:
+          duration: 5m
+      - analysis:
+          templates:
+          - templateName: notification-service-canary-rollback-health
+      - setWeight: 50
+      - pause:
+          duration: 5m
+      - analysis:
+          templates:
+          - templateName: notification-service-canary-rollback-health
+      - setWeight: 100
+      - pause:
+          duration: 5m
+      - analysis:
+          templates:
+          - templateName: notification-service-canary-rollback-health
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: spring-service
+      app.kubernetes.io/instance: notification-service-canary-rollback-test
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: spring-service
+        app.kubernetes.io/instance: notification-service-canary-rollback-test
+        sidecar.istio.io/inject: 'true'
+    spec:
+      serviceAccountName: notification-service
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
+      volumes:
+      - name: tmp
+        emptyDir: {}
+      containers:
+      - name: spring-service
+        image: ghcr.io/ktcloud-cloudnative-2026/idcn-notification-service:8f6f662
+        imagePullPolicy: IfNotPresent
+        volumeMounts:
+        - name: tmp
+          mountPath: "/tmp"
+        ports:
+        - name: http
+          containerPort: 8085
+        env:
+        - name: DB_URL
+          valueFrom:
+            secretKeyRef:
+              key: DB_URL
+              name: notification-service-env
+        - name: DB_USERNAME
+          valueFrom:
+            secretKeyRef:
+              key: DB_USERNAME
+              name: notification-service-env
+        - name: DB_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              key: DB_PASSWORD
+              name: notification-service-env
+        - name: OIDC_ISSUER_URI
+          valueFrom:
+            secretKeyRef:
+              key: OIDC_ISSUER_URI
+              name: notification-service-env
+        - name: NOTIFICATION_REMINDER_TOKEN
+          valueFrom:
+            secretKeyRef:
+              key: NOTIFICATION_REMINDER_TOKEN
+              name: notification-service-env
+              optional: true
+        - name: NOTIFICATION_ALERT_TOKEN
+          valueFrom:
+            secretKeyRef:
+              key: NOTIFICATION_ALERT_TOKEN
+              name: notification-service-env
+              optional: true
+        - name: CHAT_ALERT_TOKEN
+          valueFrom:
+            secretKeyRef:
+              key: CHAT_ALERT_TOKEN
+              name: notification-service-env
+              optional: true
+        - name: ALERT_ORG_ID
+          valueFrom:
+            secretKeyRef:
+              key: ALERT_ORG_ID
+              name: notification-service-env
+              optional: true
+        - name: ALERT_CHANNEL_ID
+          valueFrom:
+            secretKeyRef:
+              key: ALERT_CHANNEL_ID
+              name: notification-service-env
+              optional: true
+        - name: NOTIFICATION_DIRECTORY_TOKEN
+          valueFrom:
+            secretKeyRef:
+              key: NOTIFICATION_DIRECTORY_TOKEN
+              name: notification-service-env
+              optional: true
+        - name: GMAIL_CLIENT_ID
+          valueFrom:
+            secretKeyRef:
+              key: GMAIL_CLIENT_ID
+              name: notification-service-env
+              optional: true
+        - name: GMAIL_CLIENT_SECRET
+          valueFrom:
+            secretKeyRef:
+              key: GMAIL_CLIENT_SECRET
+              name: notification-service-env
+              optional: true
+        - name: GMAIL_REFRESH_TOKEN
+          valueFrom:
+            secretKeyRef:
+              key: GMAIL_REFRESH_TOKEN
+              name: notification-service-env
+              optional: true
+        - name: GMAIL_SENDER
+          valueFrom:
+            secretKeyRef:
+              key: GMAIL_SENDER
+              name: notification-service-env
+              optional: true
+        startupProbe:
+          failureThreshold: 60
+          httpGet:
+            path: "/health/liveness"
+            port: http
+          periodSeconds: 5
+        livenessProbe:
+          httpGet:
+            path: "/health/liveness"
+            port: http
+        readinessProbe:
+          httpGet:
+            path: "/health/readiness"
+            port: http
+        resources:
+          limits:
+            memory: 512Mi
+          requests:
+            cpu: 100m
+            memory: 256Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          runAsNonRoot: true
+---
+apiVersion: argoproj.io/v1alpha1
+kind: AnalysisTemplate
+metadata:
+  name: notification-service-canary-rollback-health
+  namespace: ideaconnection-dev
+spec:
+  metrics:
+  - name: notification-get-health
+    interval: 30s
+    count: 3
+    failureLimit: 0
+    inconclusiveLimit: 2
+    consecutiveSuccessLimit: 1
+    successCondition: len(result) == 1 && result[0] == 0
+    failureCondition: len(result) == 1 && result[0] > 0
+    provider:
+      prometheus:
+        address: http://monitoring-kube-prometheus-prometheus.monitoring.svc.cluster.local:9090
+        query: |
+          (
+            (
+              (
+                (sum(increase(http_server_requests_seconds_count{namespace="ideaconnection-dev",service="notification-service-canary-rollback-test-canary",method="GET",uri="/api/notifications/me",status=~"5.."}[2m])) or vector(0))
+                / sum(increase(http_server_requests_seconds_count{namespace="ideaconnection-dev",service="notification-service-canary-rollback-test-canary",method="GET",uri="/api/notifications/me"}[2m]))
+              ) > bool 0.01
+            )
+            +
+            (
+              (
+                histogram_quantile(0.95, sum by (le) (
+                  rate(http_server_requests_seconds_bucket{namespace="ideaconnection-dev",service="notification-service-canary-rollback-test-canary",method="GET",uri="/api/notifications/me"}[2m])
+                )) >= 0
+              ) > bool 0.5
+            )
+          )
+          and (
+            sum(increase(http_server_requests_seconds_count{namespace="ideaconnection-dev",service="notification-service-canary-rollback-test-canary",method="GET",uri="/api/notifications/me"}[2m])) >= 50
+          )
+          or vector(-1)

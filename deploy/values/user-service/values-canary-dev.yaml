@@ -1,0 +1,10 @@
+autoscaling:
+  enabled: false
+
+canary:
+  enabled: true
+  serviceAccountName: default
+  hostname: ds04-user.hellocloud.test
+  # The dedicated test host groups the three user API prefixes under /api.
+  pathPrefix: /api
+  analysisTemplate: ""
