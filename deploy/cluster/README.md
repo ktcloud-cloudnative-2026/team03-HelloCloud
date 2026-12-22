@@ -856,6 +856,7 @@ prod DB VM의 PostgreSQL은 meeting 전용(`prod-meeting-postgres-postgres-1`, `
 - 접속 경로: exporter는 `prod-exporters` 묶음의 네트워크 `prod-exporters_default`(12/17 `172.21.0.0/16`)에 있고, VM 주소 `10.10.24.20:5432`로 접속합니다. PostgreSQL은 다른 네트워크에 있어서, PostgreSQL에 보이는 출발지가 exporter 쪽 게이트웨이인지 PostgreSQL 쪽 게이트웨이인지 미리 정할 수 없습니다
 - 그래서 **실제 접속 로그로 출발지를 확인**하고 그 주소 하나(`/32`)만 `pg_hba.conf`에 엽니다(#411 리뷰). 허용 줄이 없을 때 exporter가 접속하면 PostgreSQL이 `no pg_hba.conf entry for host "<주소>"`를 남깁니다
 - 이 주소는 Docker 네트워크를 지웠다 다시 만들면(`docker compose down`) 바뀔 수 있습니다. 그때는 4번처럼 로그로 다시 확인하고 `pg_hba.conf` 줄을 맞춥니다. `up -d`만 하면 네트워크는 그대로입니다
+- 12/21 설치 때 실제 출발지는 **`172.22.0.1`**(PostgreSQL 쪽 네트워크의 게이트웨이)이었고, `pg_hba.conf`에 `172.22.0.1/32` 한 줄을 열었습니다. exporter 쪽 `172.21.0.1`이 아니었습니다
 
 1. **비밀번호 (김기선, prod DB VM)** — `/opt/exporters/.env`에 한 줄만 덧붙입니다. 화면에 띄우지 않습니다. 폴더 이동이 실패하면 멈추도록 두 줄로 나눕니다
    ```bash
@@ -888,6 +889,7 @@ prod DB VM의 PostgreSQL은 meeting 전용(`prod-meeting-postgres-postgres-1`, `
    - 확인: `pg_hba_file_rules`에서 이 줄의 `error`가 비어 있음
 5. **prod cp에서 확인 (김기선)** — exporter는 스크랩마다 다시 접속하므로 재시작 없이 `curl -s http://10.10.24.20:9187/metrics | grep '^pg_up'`가 `pg_up 1`. `docker compose logs --since 5m postgres-exporter | grep -iE 'error|denied'`가 비어 있음
 6. **Prometheus 연결** — 이 절과 같은 PR의 `values-prod.yaml`(`db-vm-postgres`)을 머지하고 monitoring-prod를 동기화합니다(확인받고). Targets에 `db-vm-*` 5개 UP
+   - 결과(12/21): `pg_up 1`, monitoring-prod 동기화 뒤 `up{job=~"db-vm-.*"}` 5개 모두 1
 
 prod 경보(DB 멈춤 포함)는 장애 대응 훈련 뒤 prod 경보를 dev 방식으로 바꿀 때 함께 넣습니다(#391).
 
