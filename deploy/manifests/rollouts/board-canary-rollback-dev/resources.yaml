@@ -13,9 +13,9 @@ spec:
     app.kubernetes.io/name: spring-service
     app.kubernetes.io/instance: board-service-canary-rollback-test
   ports:
-  - name: http
-    port: 80
-    targetPort: http
+    - name: http
+      port: 80
+      targetPort: http
 ---
 apiVersion: v1
 kind: Service
@@ -30,9 +30,9 @@ spec:
     app.kubernetes.io/name: spring-service
     app.kubernetes.io/instance: board-service-canary-rollback-test
   ports:
-  - name: http
-    port: 80
-    targetPort: http
+    - name: http
+      port: 80
+      targetPort: http
 ---
 apiVersion: security.istio.io/v1
 kind: AuthorizationPolicy
@@ -45,17 +45,17 @@ spec:
       app.kubernetes.io/instance: board-service-canary-rollback-test
   action: DENY
   rules:
-  - from:
-    - source:
-        notServiceAccounts:
-        - ideaconnection-dev/chat-service
-    to:
-    - operation:
-        ports:
-        - '8083'
-        paths:
-        - "/internal"
-        - "/internal/*"
+    - from:
+        - source:
+            notServiceAccounts:
+              - ideaconnection-dev/chat-service
+      to:
+        - operation:
+            ports:
+              - '8083'
+            paths:
+              - "/internal"
+              - "/internal/*"
 ---
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
@@ -64,21 +64,21 @@ metadata:
   namespace: ideaconnection-dev
 spec:
   parentRefs:
-  - name: hellocloud-gateway
+    - name: hellocloud-gateway
   hostnames:
-  - ds04-board-rollback.hellocloud.test
+    - ds04-board-rollback.hellocloud.test
   rules:
-  - matches:
-    - path:
-        type: PathPrefix
-        value: "/api/boards"
-    backendRefs:
-    - name: board-service-canary-rollback-test-stable
-      port: 80
-      weight: 100
-    - name: board-service-canary-rollback-test-canary
-      port: 80
-      weight: 0
+    - matches:
+        - path:
+            type: PathPrefix
+            value: "/api/boards"
+      backendRefs:
+        - name: board-service-canary-rollback-test-stable
+          port: 80
+          weight: 100
+        - name: board-service-canary-rollback-test-canary
+          port: 80
+          weight: 0
 ---
 apiVersion: argoproj.io/v1alpha1
 kind: Rollout
@@ -99,24 +99,24 @@ spec:
           argoproj-labs/gatewayAPI:
             httpRoute: board-service-canary-rollback-test
       steps:
-      - setWeight: 10
-      - pause:
-          duration: 5m
-      - analysis:
-          templates:
-          - templateName: board-service-canary-rollback-health
-      - setWeight: 50
-      - pause:
-          duration: 5m
-      - analysis:
-          templates:
-          - templateName: board-service-canary-rollback-health
-      - setWeight: 100
-      - pause:
-          duration: 5m
-      - analysis:
-          templates:
-          - templateName: board-service-canary-rollback-health
+        - setWeight: 10
+        - pause:
+            duration: 5m
+        - analysis:
+            templates:
+              - templateName: board-service-canary-rollback-health
+        - setWeight: 50
+        - pause:
+            duration: 5m
+        - analysis:
+            templates:
+              - templateName: board-service-canary-rollback-health
+        - setWeight: 100
+        - pause:
+            duration: 5m
+        - analysis:
+            templates:
+              - templateName: board-service-canary-rollback-health
   selector:
     matchLabels:
       app.kubernetes.io/name: spring-service
@@ -133,63 +133,63 @@ spec:
         seccompProfile:
           type: RuntimeDefault
       volumes:
-      - name: tmp
-        emptyDir: {}
-      containers:
-      - name: spring-service
-        image: ghcr.io/ktcloud-cloudnative-2026/idcn-board-service:8f6f662
-        imagePullPolicy: IfNotPresent
-        volumeMounts:
         - name: tmp
-          mountPath: "/tmp"
-        ports:
-        - name: http
-          containerPort: 8083
-        env:
-        - name: DB_URL
-          valueFrom:
-            secretKeyRef:
-              key: DB_URL
-              name: board-service-env
-        - name: DB_USERNAME
-          valueFrom:
-            secretKeyRef:
-              key: DB_USERNAME
-              name: board-service-env
-        - name: DB_PASSWORD
-          valueFrom:
-            secretKeyRef:
-              key: DB_PASSWORD
-              name: board-service-env
-        - name: OIDC_ISSUER_URI
-          valueFrom:
-            secretKeyRef:
-              key: OIDC_ISSUER_URI
-              name: board-service-env
-        startupProbe:
-          failureThreshold: 60
-          httpGet:
-            path: "/health/liveness"
-            port: http
-          periodSeconds: 5
-        livenessProbe:
-          httpGet:
-            path: "/health/liveness"
-            port: http
-        readinessProbe:
-          httpGet:
-            path: "/health/readiness"
-            port: http
-        resources:
-          limits:
-            memory: 512Mi
-          requests:
-            cpu: 100m
-            memory: 256Mi
-        securityContext:
-          allowPrivilegeEscalation: false
-          readOnlyRootFilesystem: true
-          runAsNonRoot: true
+          emptyDir: {}
+      containers:
+        - name: spring-service
+          image: ghcr.io/ktcloud-cloudnative-2026/idcn-board-service:8f6f662
+          imagePullPolicy: IfNotPresent
+          volumeMounts:
+            - name: tmp
+              mountPath: "/tmp"
+          ports:
+            - name: http
+              containerPort: 8083
+          env:
+            - name: DB_URL
+              valueFrom:
+                secretKeyRef:
+                  key: DB_URL
+                  name: board-service-env
+            - name: DB_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  key: DB_USERNAME
+                  name: board-service-env
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  key: DB_PASSWORD
+                  name: board-service-env
+            - name: OIDC_ISSUER_URI
+              valueFrom:
+                secretKeyRef:
+                  key: OIDC_ISSUER_URI
+                  name: board-service-env
+          startupProbe:
+            failureThreshold: 60
+            httpGet:
+              path: "/health/liveness"
+              port: http
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: "/health/liveness"
+              port: http
+          readinessProbe:
+            httpGet:
+              path: "/health/readiness"
+              port: http
+          resources:
+            limits:
+              memory: 512Mi
+            requests:
+              cpu: 100m
+              memory: 256Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
 ---
 apiVersion: argoproj.io/v1alpha1
 kind: AnalysisTemplate
@@ -198,35 +198,35 @@ metadata:
   namespace: ideaconnection-dev
 spec:
   metrics:
-  - name: board-list-health
-    interval: 30s
-    count: 3
-    failureLimit: 0
-    inconclusiveLimit: 2
-    consecutiveSuccessLimit: 1
-    successCondition: len(result) == 1 && result[0] == 0
-    failureCondition: len(result) == 1 && result[0] > 0
-    provider:
-      prometheus:
-        address: http://monitoring-kube-prometheus-prometheus.monitoring.svc.cluster.local:9090
-        query: |
-          (
+    - name: board-list-health
+      interval: 30s
+      count: 3
+      failureLimit: 0
+      inconclusiveLimit: 2
+      consecutiveSuccessLimit: 1
+      successCondition: len(result) == 1 && result[0] == 0
+      failureCondition: len(result) == 1 && result[0] > 0
+      provider:
+        prometheus:
+          address: http://monitoring-kube-prometheus-prometheus.monitoring.svc.cluster.local:9090
+          query: |
             (
               (
-                (sum(increase(http_server_requests_seconds_count{namespace="ideaconnection-dev",service="board-service-canary-rollback-test-canary",method="GET",uri="/api/boards",status=~"5.."}[2m])) or vector(0))
-                / sum(increase(http_server_requests_seconds_count{namespace="ideaconnection-dev",service="board-service-canary-rollback-test-canary",method="GET",uri="/api/boards"}[2m]))
-              ) > bool 0.01
-            )
-            +
-            (
+                (
+                  (sum(increase(http_server_requests_seconds_count{namespace="ideaconnection-dev",service="board-service-canary-rollback-test-canary",method="GET",uri="/api/boards",status=~"5.."}[2m])) or vector(0))
+                  / sum(increase(http_server_requests_seconds_count{namespace="ideaconnection-dev",service="board-service-canary-rollback-test-canary",method="GET",uri="/api/boards"}[2m]))
+                ) > bool 0.01
+              )
+              +
               (
-                histogram_quantile(0.95, sum by (le) (
-                  rate(http_server_requests_seconds_bucket{namespace="ideaconnection-dev",service="board-service-canary-rollback-test-canary",method="GET",uri="/api/boards"}[2m])
-                )) >= 0
-              ) > bool 0.5
+                (
+                  histogram_quantile(0.95, sum by (le) (
+                    rate(http_server_requests_seconds_bucket{namespace="ideaconnection-dev",service="board-service-canary-rollback-test-canary",method="GET",uri="/api/boards"}[2m])
+                  )) >= 0
+                ) > bool 0.5
+              )
             )
-          )
-          and (
-            sum(increase(http_server_requests_seconds_count{namespace="ideaconnection-dev",service="board-service-canary-rollback-test-canary",method="GET",uri="/api/boards"}[2m])) >= 50
-          )
-          or vector(-1)
+            and (
+              sum(increase(http_server_requests_seconds_count{namespace="ideaconnection-dev",service="board-service-canary-rollback-test-canary",method="GET",uri="/api/boards"}[2m])) >= 50
+            )
+            or vector(-1)
