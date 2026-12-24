@@ -525,8 +525,6 @@ k6 전 회차 PASS, 5xx·429 0건 및 확장 확인을 근거로 9회 모두 유
 
 서버 p95 중앙값은 user A/B/C 각각 8.06/7.63/6.90ms,
 file 8.09/8.12/8.35ms이다. 서버 지표는 k6 종단 간 지연과 구분한다.
-원본 교차 검증표의 A k6 요청 수 중앙값 오기는 회차 원값으로 재계산하면
-264,671건이다. 본문은 회차 원값을 사용한다.
 
 ### 9.3 확장·Ready·축소 교차 검증
 
@@ -772,8 +770,8 @@ t4-dev-cp:
 
 ### 12.3 Prometheus 및 Grafana 증빙
 
-- [교차 검증 원본](evidence/sc03/sc03-crosscheck-record.md): 김기선 제공, 원본 그대로 보존.
-  일부 미작성 템플릿 및 A 요청 수 중앙값 오기는 본문 집계에서 제외하거나 재계산하였다.
+- [교차 검증 원본](evidence/sc03/sc03-crosscheck-record.md): 김기선 제공.
+  조건부 비교군 D는 재지 않아 빈칸으로 남아 있다.
 - [시계열 CSV](evidence/sc03/sc03_timeseries_1223.csv): 681개 시점.
 - [추출 스크립트 및 PromQL](evidence/sc03/sc03_timeseries.py): 읽기 전용 쿼리.
 - Grafana PNG 7개: 9.6절 참조.
