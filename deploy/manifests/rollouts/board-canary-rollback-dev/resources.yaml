@@ -124,6 +124,8 @@ spec:
       app.kubernetes.io/instance: board-service-canary-rollback-test
   template:
     metadata:
+      annotations:
+        hellocloud.io/test-revision: "board-promotion-01"
       labels:
         app.kubernetes.io/name: spring-service
         app.kubernetes.io/instance: board-service-canary-rollback-test
