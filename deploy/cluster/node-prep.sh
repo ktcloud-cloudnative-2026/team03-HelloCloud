@@ -12,8 +12,10 @@ printf 'overlay\nbr_netfilter\n' | sudo tee /etc/modules-load.d/k8s.conf
 sudo modprobe overlay
 sudo modprobe br_netfilter
 
-echo "[3/5] 커널 설정 (ip_forward)"
+echo "[3/5] 커널 설정 (ip_forward · 파일 감시 한도)"
 printf 'net.bridge.bridge-nf-call-iptables=1\nnet.bridge.bridge-nf-call-ip6tables=1\nnet.ipv4.ip_forward=1\n' | sudo tee /etc/sysctl.d/k8s.conf
+# 기본값 128이면 파드가 많은 노드에서 kubelet이 로그를 따라 읽을 감시기를 못 만들어 Alloy 로그가 끊긴다(사용자별 한도, 12/24 dev w1 root 128개 도달)
+echo 'fs.inotify.max_user_instances=512' | sudo tee /etc/sysctl.d/99-inotify.conf
 sudo sysctl --system
 
 echo "[4/5] containerd 설치 + SystemdCgroup"
@@ -34,5 +36,6 @@ sudo apt-mark hold kubelet kubeadm kubectl
 
 echo "=== 확인 ==="
 grep SystemdCgroup /etc/containerd/config.toml   # SystemdCgroup = true 여야 함
+sysctl fs.inotify.max_user_instances           # 512 여야 함
 containerd --version
 kubeadm version -o short
