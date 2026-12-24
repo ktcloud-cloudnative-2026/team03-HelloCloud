@@ -127,6 +127,8 @@ spec:
         app.kubernetes.io/name: spring-service
         app.kubernetes.io/instance: chat-service-canary-rollback-test
         sidecar.istio.io/inject: 'true'
+      annotations:
+        hellocloud.io/test-revision: "chat-promotion-01"
     spec:
       serviceAccountName: chat-service
       securityContext:
