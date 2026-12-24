@@ -1,3 +1,5 @@
+# prod 경보를 dev와 같은 소진 속도 경보로 바꾼다(#391, #298 ⑨). dev에서 장애 주입 시험(#389)으로 확인한 뒤 머지한다.
+# 규칙은 dev와 같고 namespace만 다르다. 예전 prod 경보(5xx 5%가 5분, #224)는 이 파일로 바뀐다
 apiVersion: monitoring.coreos.com/v1
 kind: PrometheusRule
 metadata:
@@ -9,27 +11,173 @@ spec:
   groups:
     - name: ideaconnection.http
       rules:
-        - alert: IdeaConnectionHighErrorRate
+        # 에러 예산(7일, 가용성 99.5% → 5xx 0.5%)을 쓰는 빠르기로 건다(#298 ④, OB-03).
+        # 짧은 창은 순간 튐을 거르고, 긴 창은 실제로 예산을 쓰고 있는지 본다. 둘 다 넘어야 울린다.
+        # SRE 책의 1시간 창은 30일 예산 기준이다. 우리는 7일 예산 · MTTD 5분(OB-05)에 맞춰 critical 긴 창을 30분으로 줄였다
+        # (완전 장애 때 30분 창이 7.2%에 닿는 데 약 2.2분, 12/15 결정). 요청이 적으면 몇 건으로 비율이 흔들려 1시간 50건 이상일 때만
+        - alert: IdeaConnectionErrorBudgetBurnCritical
           expr: |
-            (
-              sum by (namespace, job) (
-                rate(http_server_requests_seconds_count{
-                  namespace="ideaconnection-prod",
-                  status=~"5..",
-                  uri!~"/health/.*|/metrics"
-                }[5m])
-              )
-              /
-              sum by (namespace, job) (
-                rate(http_server_requests_seconds_count{
-                  namespace="ideaconnection-prod",
-                  uri!~"/health/.*|/metrics"
-                }[5m])
-              )
-            ) > 0.05
-          for: 5m
+            namespace_job:idcn_error_ratio:rate5m > (14.4 * 0.005)
+            and namespace_job:idcn_error_ratio:rate30m > (14.4 * 0.005)
+            and namespace_job:idcn_requests:increase1h >= 50
+          # 비율이 기준선 근처에서 오르내리면 풀렸다가 1 ~ 2분 뒤 다시 울렸다(12/23 시험, 개선 후보 5). 5분 동안 유지해 깜빡임을 막는다
+          keep_firing_for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: "IdeaConnection {{ $labels.job }} 에러 예산 빠르게 소진 (critical)"
+            description: "{{ $labels.job }}의 사용자 요청 5xx 비율이 5분 · 30분 모두 7.2%(예산의 14.4배)를 넘었습니다. 지금 5분 비율 {{ $value | humanizePercentage }}. 이대로면 7일 예산을 약 12시간 안에 다 씁니다."
+        - alert: IdeaConnectionErrorBudgetBurnWarning
+          expr: |
+            namespace_job:idcn_error_ratio:rate30m > (6 * 0.005)
+            and namespace_job:idcn_error_ratio:rate6h > (6 * 0.005)
+            and namespace_job:idcn_requests:increase1h >= 50
+          # critical과 같은 이유로 5분 유지
+          keep_firing_for: 5m
           labels:
             severity: warning
           annotations:
-            summary: "IdeaConnection prod {{ $labels.job }} HTTP 5xx 에러율 5% 초과"
-            description: "{{ $labels.job }} 서비스의 최근 5분간 HTTP 5xx 에러율이 5%를 초과한 상태가 5분 동안 지속되었습니다."
+            summary: "IdeaConnection {{ $labels.job }} 에러 예산 소진 (warning)"
+            description: "{{ $labels.job }}의 사용자 요청 5xx 비율이 30분 · 6시간 모두 3%(예산의 6배)를 넘었습니다. 지금 30분 비율 {{ $value | humanizePercentage }}. 이대로면 7일 예산을 약 28시간 안에 다 씁니다."
+        # 1시간 요청이 50건 미만이면 위 두 경보가 쉬므로 5xx 건수로 본다. 50건 이상이면 위 경보와 겹치지 않게 끈다
+        - alert: IdeaConnectionErrorsLowTraffic
+          expr: |
+            sum by (namespace, job) (
+              increase(http_server_requests_seconds_count{namespace="ideaconnection-prod", uri!~"/health/.*|/metrics|/internal/.*", status=~"5.."}[10m])
+            ) >= 5
+            unless on (namespace, job) namespace_job:idcn_requests:increase1h >= 50
+          labels:
+            severity: warning
+          annotations:
+            summary: "IdeaConnection {{ $labels.job }} 사용자 요청 5xx (요청 적음)"
+            description: "{{ $labels.job }}에서 최근 10분 동안 사용자 요청 5xx가 {{ $value | printf \"%.0f\" }}건 났습니다. 1시간 요청이 50건 미만이라 비율 대신 건수로 봅니다."
+        # SLI에서 /internal을 빼면, 사용자가 기다리지 않는 뒤쪽 호출(예약 알림 calendar → notification,
+        # 경보 웹훅, 메일 수신자 조회, LiveKit 웹훅)의 실패는 어디에도 안 잡힌다. 그래서 건수로 따로 본다(#298 ①)
+        # 한계: LiveKit 웹훅은 받는 쪽 meeting에 지표가 생긴 뒤부터 잡힌다(#327). 메일 수신자 조회는 한 통에 최대 3번만
+        # 시도해 한 통 실패로는 5건이 안 될 수 있다
+        - alert: IdeaConnectionInternalErrors
+          expr: |
+            sum by (namespace, job, uri) (
+              increase(http_server_requests_seconds_count{namespace="ideaconnection-prod", uri=~"/internal/.*", status=~"5.."}[10m])
+            ) >= 5
+          for: 2m
+          labels:
+            severity: warning
+          annotations:
+            summary: "IdeaConnection {{ $labels.job }} 내부 호출 5xx"
+            description: "{{ $labels.job }}의 {{ $labels.uri }}에서 최근 10분 동안 5xx가 {{ $value | printf \"%.0f\" }}건 났습니다. 서비스끼리의 호출이라 에러 예산에는 들어가지 않습니다."
+    # 응답 시간 SLO(500ms 넘는 요청 5%까지, 7일)를 쓰는 빠르기로 건다(#298 ⑤, OB-03). 창은 가용성 경보와 같다.
+    # 배수는 가용성(14.4배 · 6배)보다 낮춘다. 예산이 5%라 소진 속도는 아무리 빨라도 20배(100% 느림)가 한계인데, 14.4배(72%)는
+    # 그 한계에 붙어 있어 "전부 느려짐"만 잡고 절반 느려짐은 몇 시간 뒤에야 잡는다(#373 리뷰). 그래서 6배(30%) · 3배(15%)로 둔다.
+    # 전부 느려져도 탐지에 약 9분이라 MTTD 5분 대상(critical)이 아니고 warning으로만 보낸다(12/15)
+    - name: ideaconnection.latency
+      rules:
+        - alert: IdeaConnectionLatencyBudgetBurnFast
+          expr: |
+            namespace_job:idcn_slow_ratio:rate5m > (6 * 0.05)
+            and namespace_job:idcn_slow_ratio:rate30m > (6 * 0.05)
+            and namespace_job:idcn_requests:increase1h >= 50
+          labels:
+            severity: warning
+          annotations:
+            summary: "IdeaConnection {{ $labels.job }} 응답 500ms 예산 빠르게 소진"
+            description: "{{ $labels.job }}의 사용자 요청 중 500ms를 넘은 비율이 5분 · 30분 모두 30%(예산의 6배)를 넘었습니다. 이대로면 7일 예산을 약 28시간 안에 다 씁니다. 지금 5분 비율 {{ $value | humanizePercentage }}."
+        - alert: IdeaConnectionLatencyBudgetBurnSlow
+          expr: |
+            namespace_job:idcn_slow_ratio:rate30m > (3 * 0.05)
+            and namespace_job:idcn_slow_ratio:rate6h > (3 * 0.05)
+            and namespace_job:idcn_requests:increase1h >= 50
+          labels:
+            severity: warning
+          annotations:
+            summary: "IdeaConnection {{ $labels.job }} 응답 500ms 예산 소진"
+            description: "{{ $labels.job }}의 사용자 요청 중 500ms를 넘은 비율이 30분 · 6시간 모두 15%(예산의 3배)를 넘었습니다. 이대로면 7일 예산을 약 56시간 안에 다 씁니다. 지금 30분 비율 {{ $value | humanizePercentage }}."
+    # 파드가 모두 내려가면 앱이 5xx를 기록하지 못해 위 경보가 울리지 않는다(요청은 envoy-gateway가 503으로 돌려보냄).
+    # 그래서 준비된 파드 수로 본다. 앱 네임스페이스로 한정하고, 배포마다 0개가 되는 Recreate 앱(dev livekit, prod keycloak)은
+    # 같은 네임스페이스에 있어 이름으로 뺀다. replicas 0으로 꺼 둔 것(meeting-worker)도 뺀다(#298 ④, 12/15)
+    - name: ideaconnection.availability
+      rules:
+        - alert: IdeaConnectionServiceDown
+          expr: |
+            kube_deployment_status_replicas_available{namespace="ideaconnection-prod", deployment!~"livekit|keycloak"} == 0
+            and on (namespace, deployment) kube_deployment_spec_replicas{namespace="ideaconnection-prod"} > 0
+          for: 1m
+          labels:
+            severity: critical
+          annotations:
+            summary: "IdeaConnection {{ $labels.deployment }} 준비된 파드 0개"
+            description: "{{ $labels.deployment }}의 준비된(Ready) 파드가 1분 넘게 0개입니다. 사용자 요청은 503으로 실패하고 있습니다. 파드 이벤트 · 로그를 확인하세요."
+    # 12/8 dev cp가 메모리 부족으로 약 20분 멈췄다. 멈추기 전에 알아채려고 cp의 남은 메모리를 본다(#298 ⑥-1). prod cp도 같다
+    - name: ideaconnection.node
+      rules:
+        - alert: IdeaConnectionControlPlaneMemoryLow
+          expr: |
+            node_memory_MemAvailable_bytes{job="node-exporter"}
+              * on (instance) group_left (nodename) node_uname_info{nodename=~".*-cp"}
+            < 500 * 1024 * 1024
+          for: 3m
+          # cp가 정말 멈추면 node-exporter도 답이 없어 지표가 사라진다. 그때 "해결됨"이 오지 않게 15분 더 유지한다
+          keep_firing_for: 15m
+          labels:
+            severity: critical
+          annotations:
+            summary: "{{ $labels.nodename }} 남은 메모리 500Mi 미만"
+            description: "{{ $labels.nodename }}의 남은 메모리가 3분 동안 500Mi보다 적습니다. cp에서 VS Code 원격 접속 · 빌드를 하고 있지 않은지 확인하세요."
+    # DB VM(prod는 10.10.24.20)의 Redis · MySQL · MongoDB · PostgreSQL이 멈추면 5xx가 늘지 않는 경우도 있어(Redis 멈춤 때 chat은 저장만 되고
+    # 실시간 전달이 빠짐) 지금은 아무도 모른다. 장애 주입 시험 3(Redis 중지, #389)의 MTTD를 재려고 멈춤 자체를 본다(#391).
+    # DB VM 지표는 클러스터 밖이라 namespace 이름표가 없어서, Discord 경로에 맞게 monitoring을 붙인다
+    - name: ideaconnection.db-vm
+      rules:
+        # exporter는 살아 있는데 DB에 못 붙음 = DB가 멈춤
+        - alert: IdeaConnectionDatabaseDown
+          expr: |
+            redis_up{job="db-vm-redis"} == 0
+              or mysql_up{job="db-vm-mysql"} == 0
+              or mongodb_up{job="db-vm-mongodb"} == 0
+              or pg_up{job="db-vm-postgres"} == 0
+          for: 1m
+          labels:
+            severity: critical
+            namespace: monitoring
+          annotations:
+            summary: "DB VM {{ $labels.job }} 응답 없음"
+            description: "{{ $labels.job }}({{ $labels.instance }})가 1분 넘게 DB에 연결하지 못합니다. DB VM에서 컨테이너 상태를 확인하세요(런북 \"Redis가 멈춤\" · \"MongoDB가 멈춤\" · \"PostgreSQL이 멈춤\" · \"user 서비스가 멈춤\"(MySQL))."
+        # exporter 자체에 접속이 안 됨 = exporter가 멈췄거나 DB VM 전체가 꺼짐. 이때는 위 경보가 값이 없어 울리지 않는다
+        - alert: IdeaConnectionDatabaseScrapeDown
+          expr: up{job=~"db-vm-.*"} == 0
+          for: 2m
+          labels:
+            severity: warning
+            namespace: monitoring
+          annotations:
+            summary: "DB VM 감시 끊김 ({{ $labels.job }})"
+            description: "Prometheus가 2분 넘게 {{ $labels.job }}({{ $labels.instance }})에 접속하지 못합니다. 여러 job이 함께 울리면 DB VM 전체가 꺼졌을 수 있습니다."
+        # DB 4개(MySQL · MongoDB · Redis · PostgreSQL)가 VM 하나를 나눠 쓴다. PostgreSQL을 함께 두기로 한
+        # 12/9 결정(#292)의 조건이 DB VM 경보였고, 메모리가 가장 먼저 모자랄 곳이라 남은 메모리를 본다
+        - alert: IdeaConnectionDatabaseVmMemoryLow
+          expr: |
+            node_memory_MemAvailable_bytes{job="db-vm-node"}
+              / node_memory_MemTotal_bytes{job="db-vm-node"} < 0.10
+          for: 5m
+          labels:
+            severity: warning
+            namespace: monitoring
+          annotations:
+            summary: "DB VM 메모리 부족 ({{ $labels.instance }})"
+            description: "DB VM의 남은 메모리가 5분 동안 10%보다 적습니다. 지금 {{ $value | humanizePercentage }}. DB 컨테이너 메모리(docker stats)를 보고, 계속 모자라면 팀장에게 VM 메모리 증설을 요청하세요."
+
+    # prod는 Discord 경로만 있어(앱 채팅 · 메일은 dev만) 이 경보는 Discord로 보내지 않는다. Prometheus 경보 화면에서만 본다.
+    # Discord · 앱 채팅 · 메일로 경보를 보내다 실패하면 아무도 모른다(#339 때 notification 503이 그랬다).
+    # 실패한 길이 아닌 다른 길로 받는다: Discord 실패는 메일로, 메일 실패는 Discord로(#391)
+    - name: ideaconnection.alerting
+      rules:
+        - alert: IdeaConnectionAlertDeliveryFailed
+          expr: |
+            sum by (namespace, integration) (
+              increase(alertmanager_notifications_failed_total{namespace="monitoring"}[10m])
+            ) > 0
+          labels:
+            severity: critical
+          annotations:
+            summary: "경보 전달 실패 ({{ $labels.integration }})"
+            description: "Alertmanager가 최근 10분 동안 {{ $labels.integration }}(discord · webhook=앱 채팅 · email)로 경보를 보내지 못했습니다. 받는 쪽(Discord 웹후크 · notification · Gmail 앱 비밀번호) 상태와 Alertmanager 로그를 확인하세요."
