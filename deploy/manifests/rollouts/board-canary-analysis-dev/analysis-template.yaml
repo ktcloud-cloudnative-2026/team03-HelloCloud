@@ -1,7 +1,7 @@
 apiVersion: argoproj.io/v1alpha1
 kind: AnalysisTemplate
 metadata:
-  name: board-service-canary-health
+  name: board-service-canary-rollback-health
   namespace: ideaconnection-dev
 spec:
   metrics:
@@ -20,20 +20,20 @@ spec:
             (
               (
                 (
-                  (sum(increase(http_server_requests_seconds_count{namespace="ideaconnection-dev",service="board-service-canary-test-canary",method="GET",uri="/api/boards",status=~"5.."}[2m])) or vector(0))
-                  / sum(increase(http_server_requests_seconds_count{namespace="ideaconnection-dev",service="board-service-canary-test-canary",method="GET",uri="/api/boards"}[2m]))
+                  (sum(increase(http_server_requests_seconds_count{namespace="ideaconnection-dev",service="board-service-canary-rollback-test-canary",method="GET",uri="/api/boards/{orgId}/cards",status=~"5.."}[2m])) or vector(0))
+                  / sum(increase(http_server_requests_seconds_count{namespace="ideaconnection-dev",service="board-service-canary-rollback-test-canary",method="GET",uri="/api/boards/{orgId}/cards"}[2m]))
                 ) > bool 0.01
               )
               +
               (
                 (
                   histogram_quantile(0.95, sum by (le) (
-                    rate(http_server_requests_seconds_bucket{namespace="ideaconnection-dev",service="board-service-canary-test-canary",method="GET",uri="/api/boards"}[2m])
+                    rate(http_server_requests_seconds_bucket{namespace="ideaconnection-dev",service="board-service-canary-rollback-test-canary",method="GET",uri="/api/boards/{orgId}/cards"}[2m])
                   )) >= 0
                 ) > bool 0.5
               )
             )
             and (
-              sum(increase(http_server_requests_seconds_count{namespace="ideaconnection-dev",service="board-service-canary-test-canary",method="GET",uri="/api/boards"}[2m])) >= 50
+              sum(increase(http_server_requests_seconds_count{namespace="ideaconnection-dev",service="board-service-canary-rollback-test-canary",method="GET",uri="/api/boards/{orgId}/cards"}[2m])) >= 50
             )
             or vector(-1)
