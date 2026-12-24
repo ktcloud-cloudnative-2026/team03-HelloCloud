@@ -1,0 +1,9 @@
+serviceAccount:
+  create: false
+
+canary:
+  enabled: true
+  serviceAccountName: board-service
+  hostname: ds04-board.hellocloud.test
+  pathPrefix: /api/boards
+  analysisTemplate: ""

@@ -1,0 +1,9 @@
+serviceAccount:
+  create: false
+
+canary:
+  enabled: true
+  serviceAccountName: meeting-service
+  hostname: ds04-meeting.hellocloud.test
+  pathPrefix: /api/meetings
+  analysisTemplate: ""

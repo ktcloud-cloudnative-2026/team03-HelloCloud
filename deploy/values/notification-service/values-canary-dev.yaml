@@ -1,0 +1,9 @@
+serviceAccount:
+  create: false
+
+canary:
+  enabled: true
+  serviceAccountName: notification-service
+  hostname: ds04-notification.hellocloud.test
+  pathPrefix: /api/notifications
+  analysisTemplate: ""
