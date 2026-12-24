@@ -31,7 +31,9 @@ spec:
     groupBy:
       - alertname
     groupWait: 10s
-    groupInterval: 1m
+    # 묶음에 경보가 들고 날 때마다 1분 간격으로 다시 와서 시험 때 같은 경보가 여러 번 왔다(12/23 시험, 개선 후보 5).
+    # 첫 알림은 groupWait(10초)라 그대로 빠르고, 같은 묶음의 다음 알림만 5분으로 늦춘다
+    groupInterval: 5m
     repeatInterval: 4h
 
   receivers:
