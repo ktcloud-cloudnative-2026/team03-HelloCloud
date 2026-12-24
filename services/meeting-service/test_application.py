@@ -5,9 +5,10 @@ from uuid import UUID
 
 from fastapi import HTTPException, Request
 from livekit import api
+from psycopg.errors import ConnectionTimeout, InvalidPassword
 
 from application import (
-    admit, app, grants, join, livekit_config, queue_pending_transcripts, recording_key, room_egress, room_name,
+    admit, app, connect_startup_database, grants, join, livekit_config, queue_pending_transcripts, recording_key, room_egress, room_name,
 )
 
 
@@ -133,3 +134,33 @@ class AdmissionTest(unittest.IsolatedAsyncioTestCase):
                 await admit(request, "rtc/v1")
             self.assertEqual(error.exception.status_code, 403)
         check.assert_awaited_with(7, "member")
+
+
+class StartupDatabaseTest(unittest.IsolatedAsyncioTestCase):
+    async def test_retries_until_postgres_is_available(self):
+        connection = object()
+        with patch.dict(os.environ, {"DB_URL": "postgresql://fixture/test"}), \
+                patch("application.AsyncConnection.connect", side_effect=[ConnectionTimeout(), connection]) as connect, \
+                patch("application.asyncio.sleep") as sleep:
+            self.assertIs(await connect_startup_database(), connection)
+        self.assertEqual(connect.await_count, 2)
+        self.assertEqual(connect.await_args.kwargs["connect_timeout"], 5)
+        sleep.assert_awaited_once_with(5)
+
+    async def test_stops_after_repeated_timeouts(self):
+        with patch.dict(os.environ, {"DB_URL": "postgresql://fixture/test"}), \
+                patch("application.AsyncConnection.connect", side_effect=ConnectionTimeout()) as connect, \
+                patch("application.asyncio.sleep") as sleep:
+            with self.assertRaises(ConnectionTimeout):
+                await connect_startup_database()
+        self.assertEqual(connect.await_count, 12)
+        self.assertEqual(sleep.await_count, 11)
+
+    async def test_does_not_retry_invalid_password(self):
+        with patch.dict(os.environ, {"DB_URL": "postgresql://fixture/test"}), \
+                patch("application.AsyncConnection.connect", side_effect=InvalidPassword()) as connect, \
+                patch("application.asyncio.sleep") as sleep:
+            with self.assertRaises(InvalidPassword):
+                await connect_startup_database()
+        connect.assert_awaited_once()
+        sleep.assert_not_awaited()

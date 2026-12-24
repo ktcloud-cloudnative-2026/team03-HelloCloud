@@ -4,6 +4,7 @@ import { createRemoteJWKSet, jwtVerify } from 'jose';
 import { MongoClient } from 'mongodb';
 import { createClient } from 'redis';
 import { Documents, objectId, serialize } from './documents.mjs';
+import { connectStartupDatabase } from './startup-database.mjs';
 
 class HttpError extends Error {
   constructor(status, message) {
@@ -18,7 +19,7 @@ if (!issuer || !env.DB_URL) throw new Error('OIDC_ISSUER_URI and DB_URL are requ
 const keys = createRemoteJWKSet(new URL(issuer + '/protocol/openid-connect/certs'), { timeoutDuration: 2000 });
 const allowed = new Set((env.OIDC_ALLOWED_CLIENTS || 'hellocloud-web').split(','));
 const mongo = new MongoClient(env.DB_URL, { serverSelectionTimeoutMS: 2500 });
-await mongo.connect();
+await connectStartupDatabase(mongo);
 const database = mongo.db();
 const collection = database.collection('documents');
 await collection.createIndex({ orgId: 1, updatedAt: -1 });
