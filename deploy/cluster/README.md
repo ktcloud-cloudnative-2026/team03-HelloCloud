@@ -14,7 +14,8 @@
 ## 순서
 
 1. **노드 준비 (3대 모두)** — `bash node-prep.sh`
-   - 확인: `SystemdCgroup = true`, containerd 2.2.1, kubeadm v1.37.2
+   - 확인: `SystemdCgroup = true`, containerd 2.2.1, kubeadm v1.37.2, `fs.inotify.max_user_instances = 512`
+   - 파일 감시 한도를 올리는 이유와 이미 있는 노드에 넣는 법은 [파일 감시 한도](#파일-감시-한도-inotify)
 2. **control plane (cp에서)**
    ```bash
    sudo kubeadm init --pod-network-cidr=10.244.0.0/16 --apiserver-advertise-address=10.10.24.11
@@ -928,6 +929,27 @@ DB VM과 같은 node-exporter 이미지 · 메모리 상한을 쓰고, 비밀번
 3. **클러스터에서 확인 (dev cp에서)** — `curl -s http://10.10.24.40:9100/metrics | grep -c '^node_'`가 수백 줄
 4. **Prometheus 연결** — `values/monitoring/values-dev.yaml`의 `additionalScrapeConfigs`(`job: loadgen-node`, `vm=t3-loadgen`)를 머지하고
    monitoring-dev를 동기화합니다(확인받고). 「HelloCloud 부하 테스트」 대시보드 맨 아래 "부하 발생기 VM" 줄에 CPU · 메모리 · 네트워크가 보입니다
+
+## 파일 감시 한도 (inotify)
+
+kubelet은 Alloy가 파드 로그를 따라 읽을 때(`loki.source.kubernetes`, 쿠버네티스 API로 받음) 컨테이너 로그 파일마다 파일 감시기(inotify)를 하나씩 만듭니다. containerd · kubelet · Istio 사이드카도 같은 root 사용자의 감시기를 함께 씁니다. 리눅스 기본 한도는 사용자당 128개라 파드가 많은 노드에서는 모자랍니다. 모자라면 kubelet이 감시기를 못 만들어, Loki에는 앱 로그 대신 `failed to create fsnotify watcher: too many open files`만 남습니다. 지표 · 경보는 영향이 없습니다.
+
+- 발견: 2026-12-24. dev w1이 128개 한도에 182개를 쓰고 있었고(파드 40개), 12/21부터 켜져 있는 동안 시간당 300 ~ 500줄의 위 오류가 남았습니다. w1의 notification · calendar · user · board 로그가 Loki에 안 들어왔습니다(#391)
+- 조치: 한도를 512로 올립니다. 새 노드는 `node-prep.sh`가 넣습니다. 이미 있는 노드는 내 PC에서 노드마다 실행합니다(재시작 · 파드 영향 없음)
+  ```bash
+  ssh t4-dev-w1 "echo 'fs.inotify.max_user_instances=512' | sudo tee /etc/sysctl.d/99-inotify.conf && sudo sysctl -p /etc/sysctl.d/99-inotify.conf && sysctl fs.inotify.max_user_instances"
+  ```
+- 확인: 몇 분 뒤 Loki에서 `{namespace="ideaconnection-dev"} |= "too many open files"`가 더 늘지 않으면 됩니다. Alloy를 다시 시작할 필요는 없었습니다(12/24 w1, 적용 뒤 4분 동안 0줄)
+- 지금 상태
+
+| 노드 | 한도 | 쓰는 수 (12/24) | 비고 |
+| --- | --- | --- | --- |
+| `t4-dev-w1` | 512 | 182 | 12/24 16:49 적용 |
+| `t4-dev-w2` | 512 | 108 | 12/24 16:54 적용 |
+| `t4-prod-w1` | 128 | 109 | 읽기만 함. 바꿀지 1/4에 정함 |
+| `t4-prod-w2` | 128 | 117 | 읽기만 함. 바꿀지 1/4에 정함 |
+
+- 쓰는 수 확인(읽기만): `ssh <노드> 'sudo find /proc/*/fd -lname anon_inode:inotify 2>/dev/null | wc -l'`
 
 ## SSH 접속
 

@@ -72,6 +72,17 @@
 | 조치 | `/opt/calendar-postgres`에서 컨테이너를 다시 띄우고, 일정 · 회의 화면이 되는지 확인합니다 |
 | 되돌리기 | 해당 없음 |
 
+### Loki에 일부 파드 로그가 안 들어옴 — "too many open files"
+
+| 항목 | 내용 |
+|---|---|
+| 영향 | 그 노드 파드의 로그를 Loki에서 볼 수 없습니다. 지표 · 경보 · 서비스는 그대로입니다 |
+| 알아채는 법 | Loki에서 앱 로그 대신 `failed to create fsnotify watcher: too many open files`만 보입니다. 경보는 없습니다 |
+| 확인할 명령 | Loki `{namespace="ideaconnection-<env>"} \|= "too many open files"`로 파드를 찾고, `kubectl get pod -o wide`로 노드를 봅니다. 노드에서 `cat /proc/sys/fs/inotify/max_user_instances`(한도)와 `sudo find /proc/*/fd -lname anon_inode:inotify \| wc -l`(쓰는 수) |
+| 흔한 원인 | 노드의 파일 감시기 한도(기본 128)가 차서 kubelet이 로그를 따라 읽지 못함. 파드가 많거나 Istio 사이드카가 붙은 노드에서 먼저 찹니다(12/24 dev w1) |
+| 조치 | 한도를 512로 올립니다([절차](../deploy/cluster/README.md#파일-감시-한도-inotify)). 몇 분 뒤 위 오류가 더 늘지 않는지 봅니다 |
+| 되돌리기 | 노드에서 `/etc/sysctl.d/99-inotify.conf`를 지우고 `sudo sysctl --system` |
+
 ### HTTP 5xx 에러율 경보 대응
 
 | 항목 | 내용 |
