@@ -12,7 +12,7 @@ from aiohttp import ClientTimeout
 import httpx
 import jwt
 from livekit import api
-from psycopg import AsyncConnection
+from psycopg import AsyncConnection, OperationalError
 from psycopg.rows import dict_row
 from pydantic import BaseModel, Field
 from redis.asyncio import Redis
@@ -38,6 +38,21 @@ def grants(meeting_id: UUID) -> api.VideoGrants:
     )
 
 
+async def connect_startup_database():
+    for attempt in range(1, 13):
+        try:
+            return await AsyncConnection.connect(
+                os.environ["DB_URL"], row_factory=dict_row, connect_timeout=5,
+            )
+        except OperationalError as error:
+            if attempt == 12 or error.sqlstate not in (None, "57P03"):
+                raise
+            logging.getLogger(__name__).warning(
+                "PostgreSQL unavailable during startup (attempt %d/12), retrying in 5s", attempt,
+            )
+            await asyncio.sleep(5)
+
+
 @asynccontextmanager
 async def database():
     async with await AsyncConnection.connect(os.environ["DB_URL"], row_factory=dict_row) as connection:
@@ -55,7 +70,7 @@ async def lifespan(app):
     app.state.redis = Redis.from_url(os.environ["REDIS_URL"]) if os.getenv("REDIS_URL") else None
     async with httpx.AsyncClient(timeout=1.0) as client:
         app.state.http = client
-        async with database() as connection:
+        async with await connect_startup_database() as connection:
             await connection.execute("select pg_advisory_xact_lock(29523)")
             await connection.execute("""
                 create table if not exists meetings (
