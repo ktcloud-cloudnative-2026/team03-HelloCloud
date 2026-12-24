@@ -932,7 +932,7 @@ DB VM과 같은 node-exporter 이미지 · 메모리 상한을 쓰고, 비밀번
 
 ## 파일 감시 한도 (inotify)
 
-kubelet은 Alloy가 파드 로그를 따라 읽을 때(`loki.source.kubernetes`, 쿠버네티스 API로 받음) 컨테이너 로그 파일마다 파일 감시기(inotify)를 하나씩 만듭니다. containerd · kubelet · Istio 사이드카도 같은 root 사용자의 감시기를 함께 씁니다. 한도는 **사용자(UID)별로** 세고 리눅스 기본값은 128개입니다. kubelet · containerd는 root라서, 파드가 많은 노드에서는 root 몫 128개가 먼저 찹니다(컨테이너 안 사용자의 감시기는 따로 셉니다). 모자라면 kubelet이 감시기를 못 만들어, Loki에는 앱 로그 대신 `failed to create fsnotify watcher: too many open files`만 남습니다. 지표 · 경보는 영향이 없습니다.
+kubelet은 Alloy가 파드 로그를 따라 읽을 때(`loki.source.kubernetes`, 쿠버네티스 API로 받음) 컨테이너 로그 파일마다 파일 감시기(inotify)를 하나씩 만듭니다. containerd도 같은 root 사용자의 감시기를 함께 씁니다. Istio 사이드카가 붙으면 컨테이너마다 로그 파일이 늘어 kubelet(root)의 감시기도 늘어납니다(사이드카 자신은 UID 1337이라 따로 셉니다). 한도는 **사용자(UID)별로** 세고 리눅스 기본값은 128개입니다. kubelet · containerd는 root라서, 파드가 많은 노드에서는 root 몫 128개가 먼저 찹니다(컨테이너 안 사용자의 감시기는 따로 셉니다). 모자라면 kubelet이 감시기를 못 만들어, Loki에는 앱 로그 대신 `failed to create fsnotify watcher: too many open files`만 남습니다. 지표 · 경보는 영향이 없습니다.
 
 - 발견: 2026-12-24. dev w1(파드 40개)은 노드 전체 182개, 그중 **root가 한도 128개에 도달**해 있었습니다(올린 뒤 17:01에 다시 세니 root 134개). 12/21부터 켜져 있는 동안 시간당 300 ~ 500줄의 위 오류가 남았고, w1의 notification · calendar · user · board 로그가 Loki에 안 들어왔습니다(#391)
 - 조치: 한도를 512로 올립니다. 새 노드는 `node-prep.sh`가 넣습니다. 이미 있는 노드는 내 PC에서 노드마다 실행합니다(재시작 · 파드 영향 없음)
