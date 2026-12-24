@@ -32,3 +32,5 @@ affinity:
               app.kubernetes.io/instance: file-service
 istioSidecarInjection: true
 istioInternalMembershipPolicy: true
+serviceAccount:
+  create: true
