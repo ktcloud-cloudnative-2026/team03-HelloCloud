@@ -173,6 +173,8 @@ spec:
         app.kubernetes.io/name: spring-service
         app.kubernetes.io/instance: user-service-canary-rollback-test
         sidecar.istio.io/inject: 'true'
+      annotations:
+        hellocloud.io/test-revision: "user-promotion-01"
     spec:
       serviceAccountName: default
       topologySpreadConstraints:

@@ -104,6 +104,8 @@ spec:
         app.kubernetes.io/name: spring-service
         app.kubernetes.io/instance: calendar-service-canary-rollback-test
         sidecar.istio.io/inject: 'true'
+      annotations:
+        hellocloud.io/test-revision: "calendar-promotion-01"
     spec:
       serviceAccountName: calendar-service
       securityContext:
