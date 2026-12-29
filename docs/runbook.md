@@ -23,7 +23,7 @@
 
 | 항목 | 내용 |
 |---|---|
-| 영향 | prod 앱(web · user · file · chat)은 두 워커에 하나씩 떠 있어 남은 파드가 요청을 받습니다. 쿠버네티스가 새 파드를 다시 띄웁니다 |
+| 영향 | prod 앱(web · user · file · chat)은 두 워커에 하나씩 떠 있어 남은 파드가 요청을 받습니다. 쿠버네티스가 새 파드를 다시 띄웁니다. dev의 user는 1개라, 지워지면 약 25초 동안 file · chat 등이 503이다가 저절로 돌아옵니다([12/23 시험](advanced/resilience.md#rs-06-장애-주입-결과-dev)) |
 | 확인할 명령 | `kubectl -n ideaconnection-<env> get pods -o wide` (어느 노드에서 몇 개가 Ready인지) |
 | 흔한 원인 | 메모리 상한 초과(OOMKilled), 시작 확인(`/health/readiness`) 실패, 노드 문제 |
 | 조치 | `kubectl -n ideaconnection-<env> describe pod <파드>`의 Events와 `logs --previous`로 원인을 보고, 코드 · 설정 문제면 PR로 고칩니다 |
@@ -43,8 +43,8 @@
 
 | 항목 | 내용 |
 |---|---|
-| 영향 | 메시지는 MongoDB에 먼저 저장됩니다. Redis가 멈춘 동안에는 같은 파드 사용자를 포함해 모두 실시간 전달과 멤버 제거 알림이 빠집니다. Redis 단절만으로 브라우저 WebSocket이 끊기지는 않아 Redis가 돌아와도 놓친 메시지가 자동으로 채워지지 않고, 새로고침으로 재연결·재조회하면 보입니다([11/26 prod 시험](observability.md#7-s5-prod-장애-검증-결과-241)) |
-| 알아채는 법 | 5xx가 늘지 않을 수 있어 에러율 경보로는 모를 수 있습니다. dev는 Discord에 `IdeaConnectionDatabaseDown`(`db-vm-redis`)이 1분 뒤 옵니다(#391) |
+| 영향 | 메시지는 MongoDB에 먼저 저장됩니다. Redis가 멈춘 동안에는 같은 파드 사용자를 포함해 모두 실시간 전달과 멤버 제거 알림이 빠집니다. Redis 단절만으로 브라우저 WebSocket이 끊기지는 않아 Redis가 돌아와도 놓친 메시지가 자동으로 채워지지 않고, 새로고침으로 재연결·재조회하면 보입니다([11/26 prod 시험](observability.md#7-s5-prod-장애-검증-결과-241), [12/24 dev 시험](advanced/resilience.md#rs-06-장애-주입-결과-dev)) |
+| 알아채는 법 | 5xx가 늘지 않을 수 있어 에러율 경보로는 모를 수 있습니다. dev는 Discord에 `IdeaConnectionDatabaseDown`(`db-vm-redis`)이 약 1분 30초 ~ 2분 뒤 옵니다(#391). 짧게 멈추면 이미 복구된 뒤에 올 수 있으니 Redis 상태부터 봅니다 |
 | 확인할 명령 | `kubectl -n ideaconnection-<env> logs deploy/chat-service --tail=100` (Redis 연결 오류), DB VM에서 Redis 컨테이너 상태(bastion 경유) |
 | 흔한 원인 | DB VM의 Redis 컨테이너 중지, 오래 조용한 연결이 끊김(#193) |
 | 조치 | Redis 컨테이너를 다시 띄우고, chat 로그에서 다시 연결됐는지 확인합니다. 그동안 내보낸 멤버가 있으면 실시간 연결이 남아 있을 수 있어 chat 파드를 다시 시작합니다 |

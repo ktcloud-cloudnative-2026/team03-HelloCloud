@@ -1,6 +1,8 @@
 .chat-layout {
   display: grid;
   grid-template-columns: 220px 1fr;
+  /* 행 높이를 묶지 않으면 메시지가 쌓일 때 행이 내용만큼 늘어나 입력창이 잘린다 */
+  grid-template-rows: minmax(0, 1fr);
   height: calc(100vh - 140px);
   min-height: 480px;
   overflow: hidden;

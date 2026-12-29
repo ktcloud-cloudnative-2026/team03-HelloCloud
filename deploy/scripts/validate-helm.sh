@@ -45,7 +45,7 @@ done
 
 # 일반 서비스 검사와 별도로 dev 카나리 구성을 렌더링합니다.
 canary_chart="$DEPLOY_DIR/charts/spring-service"
-for canary_app in file-service document-service; do
+for canary_app in file-service document-service board-service calendar-service notification-service chat-service meeting-service user-service; do
   canary_release="${canary_app}-canary-test"
   canary_args=(
     --namespace ideaconnection-dev

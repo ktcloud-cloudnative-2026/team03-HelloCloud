@@ -1,0 +1,41 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: user-service-canary-test
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/ktcloud-cloudnative-2026/team03-HelloCloud.git
+    targetRevision: main
+    path: deploy/charts/spring-service
+    helm:
+      releaseName: user-service-canary-test
+      valueFiles:
+        - ../../values/user-service/values.yaml
+        - ../../values/user-service/values-dev.yaml
+        - ../../values/user-service/values-canary-dev.yaml
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: ideaconnection-dev
+  ignoreDifferences:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: user-service-canary-test
+      namespace: ideaconnection-dev
+      jqPathExpressions:
+        - .spec.rules[].backendRefs[].weight
+    - kind: Service
+      name: user-service-canary-test-stable
+      namespace: ideaconnection-dev
+      jsonPointers:
+        - /spec/selector/rollouts-pod-template-hash
+    - kind: Service
+      name: user-service-canary-test-canary
+      namespace: ideaconnection-dev
+      jsonPointers:
+        - /spec/selector/rollouts-pod-template-hash
+  syncPolicy:
+    syncOptions:
+      - RespectIgnoreDifferences=true
+      - FailOnSharedResource=true
