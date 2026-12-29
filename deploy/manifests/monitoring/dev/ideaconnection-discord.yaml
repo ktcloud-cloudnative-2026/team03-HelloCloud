@@ -27,7 +27,7 @@ spec:
             value: TargetDown
           - name: job
             matchType: "=~"
-            value: "meeting-service|document-service|document-service-canary-test-(stable|canary)"
+            value: "meeting-service|document-service|document-service-canary-test-(stable|canary)|meeting-service-canary-test-(stable|canary)"
     groupBy:
       - alertname
     groupWait: 10s

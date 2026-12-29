@@ -1,0 +1,9 @@
+serviceAccount:
+  create: false
+
+canary:
+  enabled: true
+  serviceAccountName: chat-service
+  hostname: ds04-chat.hellocloud.test
+  pathPrefix: /api/chat
+  analysisTemplate: ""
