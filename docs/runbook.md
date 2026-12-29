@@ -81,7 +81,7 @@
 | 확인할 명령 | Loki `{namespace="ideaconnection-<env>"} \|= "too many open files"`로 파드를 찾고, `kubectl get pod -o wide`로 노드를 봅니다. 노드에서 `cat /proc/sys/fs/inotify/max_user_instances`(한도)와 root가 쓰는 수([명령](../deploy/cluster/README.md#파일-감시-한도-inotify)). 한도는 사용자별로 센다 |
 | 흔한 원인 | 노드 root의 파일 감시기 한도(사용자별, 기본 128)가 차서 kubelet이 로그를 따라 읽지 못함. 파드가 많거나 Istio 사이드카가 붙은 노드에서 먼저 찹니다(12/24 dev w1) |
 | 조치 | 한도를 512로 올립니다([절차](../deploy/cluster/README.md#파일-감시-한도-inotify)). 몇 분 뒤 위 오류가 더 늘지 않는지 봅니다 |
-| 되돌리기 | 노드에서 `sudo rm /etc/sysctl.d/99-inotify.conf && sudo sysctl -w fs.inotify.max_user_instances=128`. 파일만 지우면 재부팅 전까지 512가 남습니다 |
+| 되돌리기 | 먼저 그 노드의 root 사용 수가 128보다 적은지 확인합니다([명령](../deploy/cluster/README.md#파일-감시-한도-inotify)). 128 이상이면 되돌리는 순간 같은 문제가 다시 생깁니다(12/29 dev-w1 141개). 적으면 노드에서 `sudo rm /etc/sysctl.d/99-inotify.conf && sudo sysctl -w fs.inotify.max_user_instances=128`. 파일만 지우면 재부팅 전까지 512가 남습니다 |
 
 ### HTTP 5xx 에러율 경보 대응
 
