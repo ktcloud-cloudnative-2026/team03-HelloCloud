@@ -2,3 +2,4 @@ collaborationEnabled: true
 replicaCount: 1
 image:
   tag: "62ccd05"
+disableServiceAccountToken: true
