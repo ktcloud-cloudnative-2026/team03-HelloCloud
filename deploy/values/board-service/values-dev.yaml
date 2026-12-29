@@ -1,8 +1,5 @@
 replicaCount: 1
-istioSidecarInjection: true
 serviceAccount:
   create: true
-istioInternalCallers:
-  - chat-service
 image:
   tag: 8f6f662

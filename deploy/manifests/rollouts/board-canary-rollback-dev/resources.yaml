@@ -129,7 +129,6 @@ spec:
       labels:
         app.kubernetes.io/name: spring-service
         app.kubernetes.io/instance: board-service-canary-rollback-test
-        sidecar.istio.io/inject: "true"
     spec:
       serviceAccountName: "board-service"
       securityContext:

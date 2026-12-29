@@ -1,5 +1,4 @@
 replicaCount: 1
-istioSidecarInjection: true
 serviceAccount:
   create: true
 image:
