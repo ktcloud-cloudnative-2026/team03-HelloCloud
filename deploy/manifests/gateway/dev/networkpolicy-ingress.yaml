@@ -12,24 +12,24 @@ metadata:
 spec:
   podSelector:
     matchExpressions:
-    - key: app.kubernetes.io/instance
-      operator: In
-      values:
-      - web
+      - key: app.kubernetes.io/instance
+        operator: In
+        values:
+          - web
   policyTypes:
-  - Ingress
+    - Ingress
   ingress:
-  - from:
-    - namespaceSelector:
-        matchLabels:
-          kubernetes.io/metadata.name: envoy-gateway-system
-      podSelector:
-        matchLabels:
-          gateway.envoyproxy.io/owning-gateway-name: hellocloud-gateway
-          gateway.envoyproxy.io/owning-gateway-namespace: ideaconnection-dev
-    ports:
-    - port: http
-      protocol: TCP
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: envoy-gateway-system
+          podSelector:
+            matchLabels:
+              gateway.envoyproxy.io/owning-gateway-name: hellocloud-gateway
+              gateway.envoyproxy.io/owning-gateway-namespace: ideaconnection-dev
+      ports:
+        - port: http
+          protocol: TCP
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -45,19 +45,19 @@ spec:
     matchLabels:
       app: ds04-canary-smoke
   policyTypes:
-  - Ingress
+    - Ingress
   ingress:
-  - from:
-    - namespaceSelector:
-        matchLabels:
-          kubernetes.io/metadata.name: envoy-gateway-system
-      podSelector:
-        matchLabels:
-          gateway.envoyproxy.io/owning-gateway-name: hellocloud-gateway
-          gateway.envoyproxy.io/owning-gateway-namespace: ideaconnection-dev
-    ports:
-    - port: http
-      protocol: TCP
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: envoy-gateway-system
+          podSelector:
+            matchLabels:
+              gateway.envoyproxy.io/owning-gateway-name: hellocloud-gateway
+              gateway.envoyproxy.io/owning-gateway-namespace: ideaconnection-dev
+      ports:
+        - port: http
+          protocol: TCP
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -71,44 +71,44 @@ metadata:
 spec:
   podSelector:
     matchExpressions:
-    - key: app.kubernetes.io/instance
-      operator: In
-      values:
-      - file-service
-      - calendar-service
-      - document-service
-      - calendar-service-canary-rollback-test
-      - file-service-canary-test
-      - document-service-canary-test
+      - key: app.kubernetes.io/instance
+        operator: In
+        values:
+          - file-service
+          - calendar-service
+          - document-service
+          - calendar-service-canary-rollback-test
+          - file-service-canary-test
+          - document-service-canary-test
   policyTypes:
-  - Ingress
+    - Ingress
   ingress:
-  - from:
-    - namespaceSelector:
-        matchLabels:
-          kubernetes.io/metadata.name: envoy-gateway-system
-      podSelector:
-        matchLabels:
-          gateway.envoyproxy.io/owning-gateway-name: hellocloud-gateway
-          gateway.envoyproxy.io/owning-gateway-namespace: ideaconnection-dev
-    ports:
-    - port: http
-      protocol: TCP
-  - from:
-    - namespaceSelector:
-        matchLabels:
-          kubernetes.io/metadata.name: monitoring
-      podSelector:
-        matchLabels:
-          app.kubernetes.io/name: prometheus
-          prometheus: monitoring-kube-prometheus-prometheus
-    ports:
-    - port: http
-      protocol: TCP
-    - port: 15020
-      protocol: TCP
-    - port: 15090
-      protocol: TCP
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: envoy-gateway-system
+          podSelector:
+            matchLabels:
+              gateway.envoyproxy.io/owning-gateway-name: hellocloud-gateway
+              gateway.envoyproxy.io/owning-gateway-namespace: ideaconnection-dev
+      ports:
+        - port: http
+          protocol: TCP
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: prometheus
+              prometheus: monitoring-kube-prometheus-prometheus
+      ports:
+        - port: http
+          protocol: TCP
+        - port: 15020
+          protocol: TCP
+        - port: 15090
+          protocol: TCP
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -122,63 +122,63 @@ metadata:
 spec:
   podSelector:
     matchExpressions:
-    - key: app.kubernetes.io/instance
-      operator: In
-      values:
-      - user-service
-      - user-service-canary-rollback-test
+      - key: app.kubernetes.io/instance
+        operator: In
+        values:
+          - user-service
+          - user-service-canary-rollback-test
   policyTypes:
-  - Ingress
+    - Ingress
   ingress:
-  - from:
-    - namespaceSelector:
-        matchLabels:
-          kubernetes.io/metadata.name: envoy-gateway-system
-      podSelector:
-        matchLabels:
-          gateway.envoyproxy.io/owning-gateway-name: hellocloud-gateway
-          gateway.envoyproxy.io/owning-gateway-namespace: ideaconnection-dev
-    ports:
-    - port: http
-      protocol: TCP
-  - from:
-    - namespaceSelector:
-        matchLabels:
-          kubernetes.io/metadata.name: monitoring
-      podSelector:
-        matchLabels:
-          app.kubernetes.io/name: prometheus
-          prometheus: monitoring-kube-prometheus-prometheus
-    ports:
-    - port: http
-      protocol: TCP
-    - port: 15020
-      protocol: TCP
-    - port: 15090
-      protocol: TCP
-  - from:
-    - podSelector:
-        matchExpressions:
-        - key: app.kubernetes.io/instance
-          operator: In
-          values:
-          - file-service
-          - chat-service
-          - board-service
-          - calendar-service
-          - notification-service
-          - document-service
-          - meeting-service
-          - board-service-canary-rollback-test
-          - calendar-service-canary-rollback-test
-          - chat-service-canary-rollback-test
-          - notification-service-canary-rollback-test
-          - file-service-canary-test
-          - document-service-canary-test
-          - meeting-service-canary-test
-    ports:
-    - port: http
-      protocol: TCP
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: envoy-gateway-system
+          podSelector:
+            matchLabels:
+              gateway.envoyproxy.io/owning-gateway-name: hellocloud-gateway
+              gateway.envoyproxy.io/owning-gateway-namespace: ideaconnection-dev
+      ports:
+        - port: http
+          protocol: TCP
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: prometheus
+              prometheus: monitoring-kube-prometheus-prometheus
+      ports:
+        - port: http
+          protocol: TCP
+        - port: 15020
+          protocol: TCP
+        - port: 15090
+          protocol: TCP
+    - from:
+        - podSelector:
+            matchExpressions:
+              - key: app.kubernetes.io/instance
+                operator: In
+                values:
+                  - file-service
+                  - chat-service
+                  - board-service
+                  - calendar-service
+                  - notification-service
+                  - document-service
+                  - meeting-service
+                  - board-service-canary-rollback-test
+                  - calendar-service-canary-rollback-test
+                  - chat-service-canary-rollback-test
+                  - notification-service-canary-rollback-test
+                  - file-service-canary-test
+                  - document-service-canary-test
+                  - meeting-service-canary-test
+      ports:
+        - port: http
+          protocol: TCP
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -192,51 +192,51 @@ metadata:
 spec:
   podSelector:
     matchExpressions:
-    - key: app.kubernetes.io/instance
-      operator: In
-      values:
-      - board-service
-      - board-service-canary-rollback-test
+      - key: app.kubernetes.io/instance
+        operator: In
+        values:
+          - board-service
+          - board-service-canary-rollback-test
   policyTypes:
-  - Ingress
+    - Ingress
   ingress:
-  - from:
-    - namespaceSelector:
-        matchLabels:
-          kubernetes.io/metadata.name: envoy-gateway-system
-      podSelector:
-        matchLabels:
-          gateway.envoyproxy.io/owning-gateway-name: hellocloud-gateway
-          gateway.envoyproxy.io/owning-gateway-namespace: ideaconnection-dev
-    ports:
-    - port: http
-      protocol: TCP
-  - from:
-    - namespaceSelector:
-        matchLabels:
-          kubernetes.io/metadata.name: monitoring
-      podSelector:
-        matchLabels:
-          app.kubernetes.io/name: prometheus
-          prometheus: monitoring-kube-prometheus-prometheus
-    ports:
-    - port: http
-      protocol: TCP
-    - port: 15020
-      protocol: TCP
-    - port: 15090
-      protocol: TCP
-  - from:
-    - podSelector:
-        matchExpressions:
-        - key: app.kubernetes.io/instance
-          operator: In
-          values:
-          - chat-service
-          - chat-service-canary-rollback-test
-    ports:
-    - port: http
-      protocol: TCP
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: envoy-gateway-system
+          podSelector:
+            matchLabels:
+              gateway.envoyproxy.io/owning-gateway-name: hellocloud-gateway
+              gateway.envoyproxy.io/owning-gateway-namespace: ideaconnection-dev
+      ports:
+        - port: http
+          protocol: TCP
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: prometheus
+              prometheus: monitoring-kube-prometheus-prometheus
+      ports:
+        - port: http
+          protocol: TCP
+        - port: 15020
+          protocol: TCP
+        - port: 15090
+          protocol: TCP
+    - from:
+        - podSelector:
+            matchExpressions:
+              - key: app.kubernetes.io/instance
+                operator: In
+                values:
+                  - chat-service
+                  - chat-service-canary-rollback-test
+      ports:
+        - port: http
+          protocol: TCP
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -250,51 +250,51 @@ metadata:
 spec:
   podSelector:
     matchExpressions:
-    - key: app.kubernetes.io/instance
-      operator: In
-      values:
-      - chat-service
-      - chat-service-canary-rollback-test
+      - key: app.kubernetes.io/instance
+        operator: In
+        values:
+          - chat-service
+          - chat-service-canary-rollback-test
   policyTypes:
-  - Ingress
+    - Ingress
   ingress:
-  - from:
-    - namespaceSelector:
-        matchLabels:
-          kubernetes.io/metadata.name: envoy-gateway-system
-      podSelector:
-        matchLabels:
-          gateway.envoyproxy.io/owning-gateway-name: hellocloud-gateway
-          gateway.envoyproxy.io/owning-gateway-namespace: ideaconnection-dev
-    ports:
-    - port: http
-      protocol: TCP
-  - from:
-    - namespaceSelector:
-        matchLabels:
-          kubernetes.io/metadata.name: monitoring
-      podSelector:
-        matchLabels:
-          app.kubernetes.io/name: prometheus
-          prometheus: monitoring-kube-prometheus-prometheus
-    ports:
-    - port: http
-      protocol: TCP
-    - port: 15020
-      protocol: TCP
-    - port: 15090
-      protocol: TCP
-  - from:
-    - podSelector:
-        matchExpressions:
-        - key: app.kubernetes.io/instance
-          operator: In
-          values:
-          - notification-service
-          - notification-service-canary-rollback-test
-    ports:
-    - port: http
-      protocol: TCP
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: envoy-gateway-system
+          podSelector:
+            matchLabels:
+              gateway.envoyproxy.io/owning-gateway-name: hellocloud-gateway
+              gateway.envoyproxy.io/owning-gateway-namespace: ideaconnection-dev
+      ports:
+        - port: http
+          protocol: TCP
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: prometheus
+              prometheus: monitoring-kube-prometheus-prometheus
+      ports:
+        - port: http
+          protocol: TCP
+        - port: 15020
+          protocol: TCP
+        - port: 15090
+          protocol: TCP
+    - from:
+        - podSelector:
+            matchExpressions:
+              - key: app.kubernetes.io/instance
+                operator: In
+                values:
+                  - notification-service
+                  - notification-service-canary-rollback-test
+      ports:
+        - port: http
+          protocol: TCP
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -308,58 +308,58 @@ metadata:
 spec:
   podSelector:
     matchExpressions:
-    - key: app.kubernetes.io/instance
-      operator: In
-      values:
-      - notification-service
-      - notification-service-canary-rollback-test
+      - key: app.kubernetes.io/instance
+        operator: In
+        values:
+          - notification-service
+          - notification-service-canary-rollback-test
   policyTypes:
-  - Ingress
+    - Ingress
   ingress:
-  - from:
-    - namespaceSelector:
-        matchLabels:
-          kubernetes.io/metadata.name: envoy-gateway-system
-      podSelector:
-        matchLabels:
-          gateway.envoyproxy.io/owning-gateway-name: hellocloud-gateway
-          gateway.envoyproxy.io/owning-gateway-namespace: ideaconnection-dev
-    ports:
-    - port: http
-      protocol: TCP
-  - from:
-    - namespaceSelector:
-        matchLabels:
-          kubernetes.io/metadata.name: monitoring
-      podSelector:
-        matchLabels:
-          app.kubernetes.io/name: prometheus
-          prometheus: monitoring-kube-prometheus-prometheus
-    ports:
-    - port: http
-      protocol: TCP
-    - port: 15020
-      protocol: TCP
-    - port: 15090
-      protocol: TCP
-  - from:
-    - podSelector:
-        matchExpressions:
-        - key: app.kubernetes.io/instance
-          operator: In
-          values:
-          - calendar-service
-          - calendar-service-canary-rollback-test
-    - namespaceSelector:
-        matchLabels:
-          kubernetes.io/metadata.name: monitoring
-      podSelector:
-        matchLabels:
-          app.kubernetes.io/name: alertmanager
-          alertmanager: monitoring-kube-prometheus-alertmanager
-    ports:
-    - port: http
-      protocol: TCP
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: envoy-gateway-system
+          podSelector:
+            matchLabels:
+              gateway.envoyproxy.io/owning-gateway-name: hellocloud-gateway
+              gateway.envoyproxy.io/owning-gateway-namespace: ideaconnection-dev
+      ports:
+        - port: http
+          protocol: TCP
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: prometheus
+              prometheus: monitoring-kube-prometheus-prometheus
+      ports:
+        - port: http
+          protocol: TCP
+        - port: 15020
+          protocol: TCP
+        - port: 15090
+          protocol: TCP
+    - from:
+        - podSelector:
+            matchExpressions:
+              - key: app.kubernetes.io/instance
+                operator: In
+                values:
+                  - calendar-service
+                  - calendar-service-canary-rollback-test
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: alertmanager
+              alertmanager: monitoring-kube-prometheus-alertmanager
+      ports:
+        - port: http
+          protocol: TCP
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -373,47 +373,47 @@ metadata:
 spec:
   podSelector:
     matchExpressions:
-    - key: app.kubernetes.io/instance
-      operator: In
-      values:
-      - meeting-service
-      - meeting-service-canary-test
+      - key: app.kubernetes.io/instance
+        operator: In
+        values:
+          - meeting-service
+          - meeting-service-canary-test
   policyTypes:
-  - Ingress
+    - Ingress
   ingress:
-  - from:
-    - namespaceSelector:
-        matchLabels:
-          kubernetes.io/metadata.name: envoy-gateway-system
-      podSelector:
-        matchLabels:
-          gateway.envoyproxy.io/owning-gateway-name: hellocloud-gateway
-          gateway.envoyproxy.io/owning-gateway-namespace: ideaconnection-dev
-    ports:
-    - port: http
-      protocol: TCP
-  - from:
-    - namespaceSelector:
-        matchLabels:
-          kubernetes.io/metadata.name: monitoring
-      podSelector:
-        matchLabels:
-          app.kubernetes.io/name: prometheus
-          prometheus: monitoring-kube-prometheus-prometheus
-    ports:
-    - port: http
-      protocol: TCP
-    - port: 15020
-      protocol: TCP
-    - port: 15090
-      protocol: TCP
-  - from:
-    - podSelector:
-        matchLabels:
-          app: livekit
-    ports:
-    - port: http
-      protocol: TCP
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: envoy-gateway-system
+          podSelector:
+            matchLabels:
+              gateway.envoyproxy.io/owning-gateway-name: hellocloud-gateway
+              gateway.envoyproxy.io/owning-gateway-namespace: ideaconnection-dev
+      ports:
+        - port: http
+          protocol: TCP
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: prometheus
+              prometheus: monitoring-kube-prometheus-prometheus
+      ports:
+        - port: http
+          protocol: TCP
+        - port: 15020
+          protocol: TCP
+        - port: 15090
+          protocol: TCP
+    - from:
+        - podSelector:
+            matchLabels:
+              app: livekit
+      ports:
+        - port: http
+          protocol: TCP
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -429,31 +429,31 @@ spec:
     matchLabels:
       app: livekit
   policyTypes:
-  - Ingress
+    - Ingress
   ingress:
-  - from:
-    - namespaceSelector:
-        matchLabels:
-          kubernetes.io/metadata.name: envoy-gateway-system
-      podSelector:
-        matchLabels:
-          gateway.envoyproxy.io/owning-gateway-name: hellocloud-gateway
-          gateway.envoyproxy.io/owning-gateway-namespace: ideaconnection-dev
-    - podSelector:
-        matchExpressions:
-        - key: app.kubernetes.io/instance
-          operator: In
-          values:
-          - meeting-service
-          - meeting-service-canary-test
-    ports:
-    - port: 7880
-      protocol: TCP
-  - ports:
-    - port: 7881
-      protocol: TCP
-    - port: 7882
-      protocol: UDP
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: envoy-gateway-system
+          podSelector:
+            matchLabels:
+              gateway.envoyproxy.io/owning-gateway-name: hellocloud-gateway
+              gateway.envoyproxy.io/owning-gateway-namespace: ideaconnection-dev
+        - podSelector:
+            matchExpressions:
+              - key: app.kubernetes.io/instance
+                operator: In
+                values:
+                  - meeting-service
+                  - meeting-service-canary-test
+      ports:
+        - port: 7880
+          protocol: TCP
+    - ports:
+        - port: 7881
+          protocol: TCP
+        - port: 7882
+          protocol: UDP
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -467,5 +467,5 @@ metadata:
 spec:
   podSelector: {}
   policyTypes:
-  - Ingress
+    - Ingress
   ingress: []
