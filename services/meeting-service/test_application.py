@@ -5,7 +5,8 @@ from uuid import UUID
 
 from fastapi import HTTPException, Request
 from livekit import api
-from psycopg.errors import ConnectionTimeout, InvalidPassword
+from psycopg import OperationalError
+from psycopg.errors import ConnectionTimeout
 
 from application import (
     admit, app, connect_startup_database, grants, join, livekit_config, queue_pending_transcripts, recording_key, room_egress, room_name,
@@ -157,10 +158,12 @@ class StartupDatabaseTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(sleep.await_count, 11)
 
     async def test_does_not_retry_invalid_password(self):
+        failure = OperationalError('connection failed: FATAL: password authentication failed for user "fixture"')
+        self.assertIsNone(failure.sqlstate)
         with patch.dict(os.environ, {"DB_URL": "postgresql://fixture/test"}), \
-                patch("application.AsyncConnection.connect", side_effect=InvalidPassword()) as connect, \
+                patch("application.AsyncConnection.connect", side_effect=failure) as connect, \
                 patch("application.asyncio.sleep") as sleep:
-            with self.assertRaises(InvalidPassword):
+            with self.assertRaisesRegex(OperationalError, "password authentication failed"):
                 await connect_startup_database()
         connect.assert_awaited_once()
         sleep.assert_not_awaited()

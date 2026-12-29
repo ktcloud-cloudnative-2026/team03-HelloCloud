@@ -45,10 +45,16 @@ async def connect_startup_database():
                 os.environ["DB_URL"], row_factory=dict_row, connect_timeout=5,
             )
         except OperationalError as error:
-            if attempt == 12 or error.sqlstate not in (None, "57P03"):
+            # libpq can report authentication failure without a SQLSTATE during connect.
+            if (
+                attempt == 12
+                or error.sqlstate not in (None, "57P03")
+                or "authentication failed" in str(error).lower()
+            ):
                 raise
             logging.getLogger(__name__).warning(
-                "PostgreSQL unavailable during startup (attempt %d/12), retrying in 5s", attempt,
+                "PostgreSQL unavailable during startup (%s, SQLSTATE %s, attempt %d/12), retrying in 5s",
+                type(error).__name__, error.sqlstate or "unavailable", attempt,
             )
             await asyncio.sleep(5)
 
