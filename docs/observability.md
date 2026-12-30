@@ -397,46 +397,32 @@ k6 수신 결과까지 함께 확인해 서로 다른 파드 간 메시지 100�
 ## 4. 알림 기준
 | 조건 | 받는 사람 | 대응 문서(런북) |
 |---|---|---|
-| (dev) 사용자 요청 5xx 비율이 5분 · 30분 모두 7.2% 초과, 1시간 50건 이상 (`IdeaConnectionErrorBudgetBurnCritical`, critical) | Discord #alertmanager-관리 · 앱 채팅 · 예비 메일 | [HTTP 5xx 경보 대응](runbook.md#http-5xx-에러율-경보-대응) |
-| (dev) 사용자 요청 5xx 비율이 30분 · 6시간 모두 3% 초과, 1시간 50건 이상 (`IdeaConnectionErrorBudgetBurnWarning`, warning) | Discord #alertmanager-관리 | 같음 |
-| (dev) 1시간 50건 미만일 때 사용자 요청 5xx가 10분 동안 5건 이상 (`IdeaConnectionErrorsLowTraffic`, warning) | Discord #alertmanager-관리 | 같음 |
-| (dev) 앱 Deployment의 준비된 파드가 1분 넘게 0개 (`IdeaConnectionServiceDown`, critical) | Discord #alertmanager-관리 · 앱 채팅 · 예비 메일 | 파드 이벤트 · 로그 확인, 같은 런북 |
-| (dev) 사용자 요청 중 500ms 넘은 비율이 5분 · 30분 모두 30% 초과, 1시간 50건 이상 (`IdeaConnectionLatencyBudgetBurnFast`, warning) | Discord #alertmanager-관리 | 느린 경로 · DB · 호출 대상 지연 확인 |
-| (dev) 사용자 요청 중 500ms 넘은 비율이 30분 · 6시간 모두 15% 초과, 1시간 50건 이상 (`IdeaConnectionLatencyBudgetBurnSlow`, warning) | Discord #alertmanager-관리 | 같음 |
-| (prod) HTTP 5xx 에러율 5% 초과가 5분 지속 (`IdeaConnectionHighErrorRate`, ⑧ 리허설 뒤 위 dev 경보로 바꿈) | Discord #alertmanager-관리 | [HTTP 5xx 경보 대응](runbook.md#http-5xx-에러율-경보-대응) |
+| (dev · prod) 사용자 요청 5xx 비율이 5분 · 30분 모두 7.2% 초과, 1시간 50건 이상 (`IdeaConnectionErrorBudgetBurnCritical`, critical) | Discord #alertmanager-관리 · 앱 채팅 · 예비 메일 (앱 채팅 · 메일은 dev만) | [HTTP 5xx 경보 대응](runbook.md#http-5xx-에러율-경보-대응) |
+| (dev · prod) 사용자 요청 5xx 비율이 30분 · 6시간 모두 3% 초과, 1시간 50건 이상 (`IdeaConnectionErrorBudgetBurnWarning`, warning) | Discord #alertmanager-관리 | 같음 |
+| (dev · prod) 1시간 50건 미만일 때 사용자 요청 5xx가 10분 동안 5건 이상 (`IdeaConnectionErrorsLowTraffic`, warning) | Discord #alertmanager-관리 | 같음 |
+| (dev · prod) 앱 Deployment의 준비된 파드가 1분 넘게 0개 (`IdeaConnectionServiceDown`, critical) | Discord #alertmanager-관리 · 앱 채팅 · 예비 메일 (앱 채팅 · 메일은 dev만) | 파드 이벤트 · 로그 확인, 같은 런북 |
+| (dev · prod) 사용자 요청 중 500ms 넘은 비율이 5분 · 30분 모두 30% 초과, 1시간 50건 이상 (`IdeaConnectionLatencyBudgetBurnFast`, warning) | Discord #alertmanager-관리 | 느린 경로 · DB · 호출 대상 지연 확인 |
+| (dev · prod) 사용자 요청 중 500ms 넘은 비율이 30분 · 6시간 모두 15% 초과, 1시간 50건 이상 (`IdeaConnectionLatencyBudgetBurnSlow`, warning) | Discord #alertmanager-관리 | 같음 |
 | 내부 호출(`/internal`) 5xx가 10분 동안 5건 이상 (`IdeaConnectionInternalErrors`) | Discord #alertmanager-관리 | 해당 서비스 로그 · 호출한 쪽(예약 알림, 경보 웹훅 등) 확인 |
-| dev cp 남은 메모리 500Mi 미만이 3분 지속 (`IdeaConnectionControlPlaneMemoryLow`) | Discord #alertmanager-관리 · 예비 메일 | cp에서 VS Code 원격 접속 · 빌드 중단, API 서버 메모리 확인 |
-| (dev) DB VM의 Redis · MySQL · MongoDB · PostgreSQL 중 하나가 1분 넘게 연결 안 됨 (`IdeaConnectionDatabaseDown`, critical) | Discord #alertmanager-관리 · 예비 메일 | [Redis가 멈춤](runbook.md#redis가-멈춤--새-메시지가-실시간으로-안-옴) · [MongoDB가 멈춤](runbook.md#mongodb가-멈춤--채팅-메시지를-저장--조회하지-못함) · [PostgreSQL이 멈춤](runbook.md#postgresql이-멈춤--일정--회의를-저장--조회하지-못함) · [user 서비스가 멈춤](runbook.md#user-서비스가-멈춤--조직-api가-503)(MySQL) |
-| (dev) DB VM exporter에 2분 넘게 접속 안 됨 (`IdeaConnectionDatabaseScrapeDown`, warning). 여러 개가 함께 울리면 DB VM 전체가 꺼졌을 수 있음 | Discord #alertmanager-관리 | DB VM 상태 · exporter 컨테이너 확인(bastion 경유) |
-| (dev) DB VM 남은 메모리 10% 미만이 5분 (`IdeaConnectionDatabaseVmMemoryLow`, warning). DB 4개가 VM 하나를 나눠 씀(#292) | Discord #alertmanager-관리 | DB 컨테이너 메모리(`docker stats`) 확인, 계속 모자라면 팀장에게 VM 메모리 증설 요청 |
-| (dev) Alertmanager가 최근 10분 동안 Discord · 앱 채팅 · 메일 중 하나로 경보를 못 보냄 (`IdeaConnectionAlertDeliveryFailed`, critical) | Discord #alertmanager-관리 · 예비 메일 | 받는 쪽(Discord 웹후크 · notification · Gmail 앱 비밀번호) 상태, Alertmanager 로그 |
-| 기본 경보: 파드 반복 재시작(`KubePodCrashLooping`) · 파드 수 미달(`KubeDeploymentReplicasMismatch`) · 파드 15분 넘게 준비 안 됨(`KubePodNotReady`) · 지표 수집 끊김(`TargetDown`) | Discord #alertmanager-관리 | 파드 이벤트 · 로그 확인 (dev. TargetDown만 meeting · document 제외) |
-
-### HTTP 5xx 에러율 경보 (#132, 지금은 prod만)
-
-dev는 12/15 에러 예산 소진 속도 경보로 바꿨습니다([8장 경보](#소진-속도-경보-s2-298)). prod는 ⑧ 리허설 뒤 바꿉니다.
-
-- 경보 이름: `IdeaConnectionHighErrorRate`
-- 대상: `ideaconnection-prod` 네임스페이스 (11/23 dev에서 처음 만들고 시험)
-- 조건: 최근 5분간 HTTP 5xx 에러율 5% 초과
-- 지속 시간: `for: 5m`
-- 집계 단위: `namespace`, `job`
-- 제외 경로: `/metrics`, `/health/.*`
-- 경보 규칙: `deploy/manifests/monitoring/prod/ideaconnection-error-rate.yaml`
-- 알림 채널: Discord `#alertmanager-관리`
-- 알림 상태: `FIRING`, `RESOLVED`
+| dev · prod cp 남은 메모리 500Mi 미만이 3분 지속 (`IdeaConnectionControlPlaneMemoryLow`) | Discord #alertmanager-관리 · 예비 메일 (메일은 dev만) | cp에서 VS Code 원격 접속 · 빌드 중단, API 서버 메모리 확인 |
+| (dev · prod) DB VM의 Redis · MySQL · MongoDB · PostgreSQL 중 하나가 1분 넘게 연결 안 됨 (`IdeaConnectionDatabaseDown`, critical) | Discord #alertmanager-관리 · 예비 메일 (메일은 dev만) | [Redis가 멈춤](runbook.md#redis가-멈춤--새-메시지가-실시간으로-안-옴) · [MongoDB가 멈춤](runbook.md#mongodb가-멈춤--채팅-메시지를-저장--조회하지-못함) · [PostgreSQL이 멈춤](runbook.md#postgresql이-멈춤--일정--회의를-저장--조회하지-못함) · [user 서비스가 멈춤](runbook.md#user-서비스가-멈춤--조직-api가-503)(MySQL) |
+| (dev · prod) DB VM exporter에 2분 넘게 접속 안 됨 (`IdeaConnectionDatabaseScrapeDown`, warning). 여러 개가 함께 울리면 DB VM 전체가 꺼졌을 수 있음 | Discord #alertmanager-관리 | DB VM 상태 · exporter 컨테이너 확인(bastion 경유) |
+| (dev · prod) DB VM 남은 메모리 10% 미만이 5분 (`IdeaConnectionDatabaseVmMemoryLow`, warning). DB 4개가 VM 하나를 나눠 씀(#292) | Discord #alertmanager-관리 | DB 컨테이너 메모리(`docker stats`) 확인, 계속 모자라면 팀장에게 VM 메모리 증설 요청 |
+| (dev) Alertmanager가 최근 10분 동안 Discord · 앱 채팅 · 메일 중 하나로 경보를 못 보냄 (`IdeaConnectionAlertDeliveryFailed`, critical). prod는 다른 길(메일)이 없어 보내지 않고 Prometheus 경보 화면에서만 봄 | Discord #alertmanager-관리 · 예비 메일 | 받는 쪽(Discord 웹후크 · notification · Gmail 앱 비밀번호) 상태, Alertmanager 로그 |
+| 기본 경보: 파드 반복 재시작(`KubePodCrashLooping`) · 파드 수 미달(`KubeDeploymentReplicasMismatch`) · 파드 15분 넘게 준비 안 됨(`KubePodNotReady`) · 지표 수집 끊김(`TargetDown`) | Discord #alertmanager-관리 | 파드 이벤트 · 로그 확인 (dev · prod. TargetDown만 meeting · document 제외) |
 
 ### Alertmanager → Discord 연동
 
-- 설정 파일: `deploy/manifests/monitoring/dev/ideaconnection-discord.yaml`
+- 설정 파일: `deploy/manifests/monitoring/dev/ideaconnection-discord.yaml`, `deploy/manifests/monitoring/prod/ideaconnection-discord.yaml`
 - Alertmanager 네임스페이스: `monitoring`
-- 알림 대상 네임스페이스: `monitoring`, `ideaconnection-dev`
+- 알림 대상 네임스페이스: `monitoring`, `ideaconnection-dev`(prod는 `ideaconnection-prod`)
 - 알림 대상 경보(dev): `IdeaConnectionErrorBudgetBurnCritical`, `IdeaConnectionErrorBudgetBurnWarning`, `IdeaConnectionErrorsLowTraffic`,
   `IdeaConnectionServiceDown`, `IdeaConnectionLatencyBudgetBurnFast`, `IdeaConnectionLatencyBudgetBurnSlow`,
   `IdeaConnectionInternalErrors`, `IdeaConnectionControlPlaneMemoryLow`, `IdeaConnectionDatabaseDown`,
   `IdeaConnectionDatabaseScrapeDown`, `IdeaConnectionDatabaseVmMemoryLow`, `IdeaConnectionAlertDeliveryFailed`,
   `KubePodCrashLooping`, `KubeDeploymentReplicasMismatch`, `KubePodNotReady`, `TargetDown`. meeting · document는
   지표 주소가 없어 TargetDown이 계속 울려서, 지표가 생길 때까지 그 두 서비스의 TargetDown만 뺀다(#327)
+- prod도 같은 경보를 보낸다(#391). 다만 `IdeaConnectionAlertDeliveryFailed`는 빼고, 앱 채팅 · 예비 메일 경로가 없다. 예전 prod 경보 `IdeaConnectionHighErrorRate`(5xx 5%가 5분, #132)는 지웠다
 - 메시지에는 `summary`와 함께 대상 이름이 든 `description`을 보낸다. 줄마다 앞에 등급(`[critical]` · `[warning]`)을 붙인다(dev · prod, #391)
 - DB VM · 부하 발생기 VM(`db-vm-*`, `loadgen-node`)은 `namespace` 라벨이 없어 이 경로로 TargetDown이 오지 않는다. 그래서 DB VM 경보(멈춤 2개 · 메모리 1개)에 `namespace: monitoring`을 붙여 따로 보낸다(#391). PostgreSQL은 `db-vm-postgres`(9187)로 모아 멈춤 경보에 함께 본다
 - DB 멈춤 경보는 promtool 가짜 데이터로만 시험했다. 실제로 멈춰서 지표가 0이 되는지는 Redis만 장애 주입 시험 3(#389)에서 확인하고, MySQL · MongoDB · PostgreSQL은 일부러 멈추지 않아 실제 확인 기록이 없다
@@ -445,6 +431,8 @@ dev는 12/15 에러 예산 소진 속도 경보로 바꿨습니다([8장 경보]
 - 웹후크 Secret: `monitoring/ideaconnection-discord-webhook`
 - Secret 키: `webhook-url`
 - 경보 해제 알림: `sendResolved: true`
+- 같은 묶음을 다시 보내는 간격: 5분(`groupInterval`). 첫 알림은 10초 안에 간다. 12/23 시험 때 1분 간격이라 같은 경보가 여러 번 와서 늘렸다(#391)
+- 소진 속도 경보(critical · warning)는 조건이 풀려도 5분 동안 유지한다(`keep_firing_for`). 비율이 기준선 근처에서 오르내리면 풀렸다 다시 울렸기 때문이다. 그래서 RESOLVED는 실제 회복보다 최대 5분 늦게 온다. 회복 시간(MTTR)은 RESOLVED가 아니라 서비스가 다시 정상 응답한 시각으로 잰다
 - 네임스페이스 전략: `OnNamespaceExceptForAlertmanagerNamespace`
 - Helm 설정: `deploy/values/monitoring/values.yaml`
 
@@ -1021,7 +1009,7 @@ avg_over_time(redis_up{job="db-vm-redis"}[1d])
 
 ### 소진 속도 경보 (S2, #298)
 
-가용성 예산(7일, 5xx 0.5%)을 쓰는 빠르기로 경보를 겁니다(OB-03). 규칙은 `deploy/manifests/monitoring/dev/ideaconnection-error-rate.yaml`, dev 먼저입니다.
+가용성 예산(7일, 5xx 0.5%)을 쓰는 빠르기로 경보를 겁니다(OB-03). 규칙은 `deploy/manifests/monitoring/{dev,prod}/ideaconnection-error-rate.yaml`입니다. dev에서 먼저 쓰고, 장애 주입 시험(#389) 뒤 prod에도 같은 규칙을 넣었습니다(#391).
 
 | 경보 | 조건 | 등급 | 완전 장애 때 탐지 |
 |---|---|---|---|

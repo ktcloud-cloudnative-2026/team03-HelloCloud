@@ -18,6 +18,8 @@ spec:
             namespace_job:idcn_error_ratio:rate5m > (14.4 * 0.005)
             and namespace_job:idcn_error_ratio:rate30m > (14.4 * 0.005)
             and namespace_job:idcn_requests:increase1h >= 50
+          # 비율이 기준선 근처에서 오르내리면 풀렸다가 1 ~ 2분 뒤 다시 울렸다(12/23 시험, 개선 후보 5). 5분 동안 유지해 깜빡임을 막는다
+          keep_firing_for: 5m
           labels:
             severity: critical
           annotations:
@@ -28,6 +30,8 @@ spec:
             namespace_job:idcn_error_ratio:rate30m > (6 * 0.005)
             and namespace_job:idcn_error_ratio:rate6h > (6 * 0.005)
             and namespace_job:idcn_requests:increase1h >= 50
+          # critical과 같은 이유로 5분 유지
+          keep_firing_for: 5m
           labels:
             severity: warning
           annotations:
