@@ -105,7 +105,7 @@ spec:
         app.kubernetes.io/instance: calendar-service-canary-pool-test
         sidecar.istio.io/inject: 'true'
       annotations:
-        hellocloud.io/test-revision: "calendar-pool-baseline"
+        hellocloud.io/test-revision: "calendar-pool-promotion-01"
     spec:
       serviceAccountName: calendar-service
       securityContext:
