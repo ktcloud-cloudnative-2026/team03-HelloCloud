@@ -96,8 +96,10 @@ def build_queries():
         )
 
         queries[f"{name}_sidecar_ready"] = (
-            "sum(kube_pod_container_status_ready"
-            f"{{{proxy}}})"
+            "sum(max by (namespace,pod,container) ("
+            f"kube_pod_container_status_ready{{{proxy}}} or "
+            f"kube_pod_init_container_status_ready{{{proxy}}}"
+            "))"
         )
 
     return queries
