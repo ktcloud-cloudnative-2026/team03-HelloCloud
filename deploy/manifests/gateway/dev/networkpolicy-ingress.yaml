@@ -1,0 +1,482 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: ns04-ingress-web
+  namespace: ideaconnection-dev
+  annotations:
+    argocd.argoproj.io/sync-wave: '-1'
+  labels:
+    app.kubernetes.io/part-of: ns04-dev-ingress
+spec:
+  podSelector:
+    matchExpressions:
+      - key: app.kubernetes.io/instance
+        operator: In
+        values:
+          - web
+  policyTypes:
+    - Ingress
+  ingress:
+    # dev Gateway가 공개 HTTPRoute의 요청을 이 파드로 전달합니다.
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: envoy-gateway-system
+          podSelector:
+            matchLabels:
+              gateway.envoyproxy.io/owning-gateway-name: hellocloud-gateway
+              gateway.envoyproxy.io/owning-gateway-namespace: ideaconnection-dev
+      ports:
+        - port: http
+          protocol: TCP
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: ns04-ingress-canary-smoke
+  namespace: ideaconnection-dev
+  annotations:
+    argocd.argoproj.io/sync-wave: '-1'
+  labels:
+    app.kubernetes.io/part-of: ns04-dev-ingress
+spec:
+  podSelector:
+    matchLabels:
+      app: ds04-canary-smoke
+  policyTypes:
+    - Ingress
+  ingress:
+    # dev Gateway가 공개 HTTPRoute의 요청을 이 파드로 전달합니다.
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: envoy-gateway-system
+          podSelector:
+            matchLabels:
+              gateway.envoyproxy.io/owning-gateway-name: hellocloud-gateway
+              gateway.envoyproxy.io/owning-gateway-namespace: ideaconnection-dev
+      ports:
+        - port: http
+          protocol: TCP
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: ns04-ingress-other-services
+  namespace: ideaconnection-dev
+  annotations:
+    argocd.argoproj.io/sync-wave: '-1'
+  labels:
+    app.kubernetes.io/part-of: ns04-dev-ingress
+spec:
+  podSelector:
+    matchExpressions:
+      - key: app.kubernetes.io/instance
+        operator: In
+        values:
+          - file-service
+          - calendar-service
+          - document-service
+          - calendar-service-canary-rollback-test
+          - file-service-canary-test
+          - document-service-canary-test
+          - calendar-service-canary-test
+          - calendar-service-canary-pool-test
+  policyTypes:
+    - Ingress
+  ingress:
+    # dev Gateway가 공개 HTTPRoute의 요청을 이 파드로 전달합니다.
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: envoy-gateway-system
+          podSelector:
+            matchLabels:
+              gateway.envoyproxy.io/owning-gateway-name: hellocloud-gateway
+              gateway.envoyproxy.io/owning-gateway-namespace: ideaconnection-dev
+      ports:
+        - port: http
+          protocol: TCP
+    # Prometheus가 앱의 HTTP 지표 엔드포인트를 수집합니다.
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: prometheus
+              prometheus: monitoring-kube-prometheus-prometheus
+      ports:
+        - port: http
+          protocol: TCP
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: ns04-ingress-user
+  namespace: ideaconnection-dev
+  annotations:
+    argocd.argoproj.io/sync-wave: '-1'
+  labels:
+    app.kubernetes.io/part-of: ns04-dev-ingress
+spec:
+  podSelector:
+    matchExpressions:
+      - key: app.kubernetes.io/instance
+        operator: In
+        values:
+          - user-service
+          - user-service-canary-rollback-test
+          - user-service-canary-test
+  policyTypes:
+    - Ingress
+  ingress:
+    # dev Gateway가 공개 HTTPRoute의 요청을 이 파드로 전달합니다.
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: envoy-gateway-system
+          podSelector:
+            matchLabels:
+              gateway.envoyproxy.io/owning-gateway-name: hellocloud-gateway
+              gateway.envoyproxy.io/owning-gateway-namespace: ideaconnection-dev
+      ports:
+        - port: http
+          protocol: TCP
+    # Prometheus가 앱의 HTTP 지표 엔드포인트를 수집합니다.
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: prometheus
+              prometheus: monitoring-kube-prometheus-prometheus
+      ports:
+        - port: http
+          protocol: TCP
+    # 협업 서비스가 조직 소속과 알림 수신자를 조회합니다.
+    - from:
+        - podSelector:
+            matchExpressions:
+              - key: app.kubernetes.io/instance
+                operator: In
+                values:
+                  - file-service
+                  - chat-service
+                  - board-service
+                  - calendar-service
+                  - notification-service
+                  - document-service
+                  - meeting-service
+                  - board-service-canary-rollback-test
+                  - calendar-service-canary-rollback-test
+                  - chat-service-canary-rollback-test
+                  - notification-service-canary-rollback-test
+                  - file-service-canary-test
+                  - document-service-canary-test
+                  - meeting-service-canary-test
+                  - chat-service-canary-test
+                  - board-service-canary-test
+                  - calendar-service-canary-test
+                  - calendar-service-canary-pool-test
+                  - notification-service-canary-test
+      ports:
+        - port: http
+          protocol: TCP
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: ns04-ingress-board
+  namespace: ideaconnection-dev
+  annotations:
+    argocd.argoproj.io/sync-wave: '-1'
+  labels:
+    app.kubernetes.io/part-of: ns04-dev-ingress
+spec:
+  podSelector:
+    matchExpressions:
+      - key: app.kubernetes.io/instance
+        operator: In
+        values:
+          - board-service
+          - board-service-canary-rollback-test
+          - board-service-canary-test
+  policyTypes:
+    - Ingress
+  ingress:
+    # dev Gateway가 공개 HTTPRoute의 요청을 이 파드로 전달합니다.
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: envoy-gateway-system
+          podSelector:
+            matchLabels:
+              gateway.envoyproxy.io/owning-gateway-name: hellocloud-gateway
+              gateway.envoyproxy.io/owning-gateway-namespace: ideaconnection-dev
+      ports:
+        - port: http
+          protocol: TCP
+    # Prometheus가 앱의 HTTP 지표 엔드포인트를 수집합니다.
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: prometheus
+              prometheus: monitoring-kube-prometheus-prometheus
+      ports:
+        - port: http
+          protocol: TCP
+    # 채팅 메시지에서 칸반 카드를 생성합니다.
+    - from:
+        - podSelector:
+            matchExpressions:
+              - key: app.kubernetes.io/instance
+                operator: In
+                values:
+                  - chat-service
+                  - chat-service-canary-rollback-test
+                  - chat-service-canary-test
+      ports:
+        - port: http
+          protocol: TCP
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: ns04-ingress-chat
+  namespace: ideaconnection-dev
+  annotations:
+    argocd.argoproj.io/sync-wave: '-1'
+  labels:
+    app.kubernetes.io/part-of: ns04-dev-ingress
+spec:
+  podSelector:
+    matchExpressions:
+      - key: app.kubernetes.io/instance
+        operator: In
+        values:
+          - chat-service
+          - chat-service-canary-rollback-test
+          - chat-service-canary-test
+  policyTypes:
+    - Ingress
+  ingress:
+    # dev Gateway가 공개 HTTPRoute의 요청을 이 파드로 전달합니다.
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: envoy-gateway-system
+          podSelector:
+            matchLabels:
+              gateway.envoyproxy.io/owning-gateway-name: hellocloud-gateway
+              gateway.envoyproxy.io/owning-gateway-namespace: ideaconnection-dev
+      ports:
+        - port: http
+          protocol: TCP
+    # Prometheus가 앱의 HTTP 지표 엔드포인트를 수집합니다.
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: prometheus
+              prometheus: monitoring-kube-prometheus-prometheus
+      ports:
+        - port: http
+          protocol: TCP
+    # 알림 서비스가 장애 알림을 채팅 채널에 전달합니다.
+    - from:
+        - podSelector:
+            matchExpressions:
+              - key: app.kubernetes.io/instance
+                operator: In
+                values:
+                  - notification-service
+                  - notification-service-canary-rollback-test
+                  - notification-service-canary-test
+      ports:
+        - port: http
+          protocol: TCP
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: ns04-ingress-notification
+  namespace: ideaconnection-dev
+  annotations:
+    argocd.argoproj.io/sync-wave: '-1'
+  labels:
+    app.kubernetes.io/part-of: ns04-dev-ingress
+spec:
+  podSelector:
+    matchExpressions:
+      - key: app.kubernetes.io/instance
+        operator: In
+        values:
+          - notification-service
+          - notification-service-canary-rollback-test
+          - notification-service-canary-test
+  policyTypes:
+    - Ingress
+  ingress:
+    # dev Gateway가 공개 HTTPRoute의 요청을 이 파드로 전달합니다.
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: envoy-gateway-system
+          podSelector:
+            matchLabels:
+              gateway.envoyproxy.io/owning-gateway-name: hellocloud-gateway
+              gateway.envoyproxy.io/owning-gateway-namespace: ideaconnection-dev
+      ports:
+        - port: http
+          protocol: TCP
+    # Prometheus가 앱의 HTTP 지표 엔드포인트를 수집합니다.
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: prometheus
+              prometheus: monitoring-kube-prometheus-prometheus
+      ports:
+        - port: http
+          protocol: TCP
+    # 캘린더 예약 알림과 Alertmanager의 장애 알림 웹훅을 받습니다.
+    - from:
+        - podSelector:
+            matchExpressions:
+              - key: app.kubernetes.io/instance
+                operator: In
+                values:
+                  - calendar-service
+                  - calendar-service-canary-rollback-test
+                  - calendar-service-canary-test
+                  - calendar-service-canary-pool-test
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: alertmanager
+              alertmanager: monitoring-kube-prometheus-alertmanager
+      ports:
+        - port: http
+          protocol: TCP
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: ns04-ingress-meeting
+  namespace: ideaconnection-dev
+  annotations:
+    argocd.argoproj.io/sync-wave: '-1'
+  labels:
+    app.kubernetes.io/part-of: ns04-dev-ingress
+spec:
+  podSelector:
+    matchExpressions:
+      - key: app.kubernetes.io/instance
+        operator: In
+        values:
+          - meeting-service
+          - meeting-service-canary-test
+  policyTypes:
+    - Ingress
+  ingress:
+    # dev Gateway가 공개 HTTPRoute의 요청을 이 파드로 전달합니다.
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: envoy-gateway-system
+          podSelector:
+            matchLabels:
+              gateway.envoyproxy.io/owning-gateway-name: hellocloud-gateway
+              gateway.envoyproxy.io/owning-gateway-namespace: ideaconnection-dev
+      ports:
+        - port: http
+          protocol: TCP
+    # Prometheus가 앱의 HTTP 지표 엔드포인트를 수집합니다.
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: prometheus
+              prometheus: monitoring-kube-prometheus-prometheus
+      ports:
+        - port: http
+          protocol: TCP
+    # LiveKit이 회의 상태 웹훅을 meeting-service에 전달합니다.
+    - from:
+        - podSelector:
+            matchLabels:
+              app: livekit
+      ports:
+        - port: http
+          protocol: TCP
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: ns04-ingress-livekit
+  namespace: ideaconnection-dev
+  annotations:
+    argocd.argoproj.io/sync-wave: '-1'
+  labels:
+    app.kubernetes.io/part-of: ns04-dev-ingress
+spec:
+  podSelector:
+    matchLabels:
+      app: livekit
+  policyTypes:
+    - Ingress
+  ingress:
+    # Gateway의 회의 입장 신호와 meeting-service의 LiveKit 관리 요청을 받습니다.
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: envoy-gateway-system
+          podSelector:
+            matchLabels:
+              gateway.envoyproxy.io/owning-gateway-name: hellocloud-gateway
+              gateway.envoyproxy.io/owning-gateway-namespace: ideaconnection-dev
+        - podSelector:
+            matchExpressions:
+              - key: app.kubernetes.io/instance
+                operator: In
+                values:
+                  - meeting-service
+                  - meeting-service-canary-test
+      ports:
+        - port: 7880
+          protocol: TCP
+    # LiveKit 브라우저 미디어가 워커의 TCP 7881·UDP 7882로 도착합니다.
+    - ports:
+        - port: 7881
+          protocol: TCP
+        - port: 7882
+          protocol: UDP
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: ns04-ingress-default-deny
+  namespace: ideaconnection-dev
+  annotations:
+    argocd.argoproj.io/sync-wave: '0'
+  labels:
+    app.kubernetes.io/part-of: ns04-dev-ingress
+spec:
+  podSelector: {}
+  policyTypes:
+    - Ingress
+  # 허용 정책에 포함되지 않은 앱 네임스페이스의 Ingress를 차단합니다.
+  ingress: []
