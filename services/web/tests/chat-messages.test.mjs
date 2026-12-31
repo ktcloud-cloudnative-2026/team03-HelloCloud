@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { fetchAfter, lastSeq, mergeMessages, unknownSenders } from '../src/pages/chat/messages.js'
+import { fetchAfter, lastSeq, mergeMessages, resumeSeq, unknownSenders } from '../src/pages/chat/messages.js'
 
 const m = (id, seq) => ({ id, seq, text: id })
 
@@ -25,6 +25,29 @@ test('놓친 메시지는 마지막 seq 다음부터 페이지로 이어 받는�
   assert.equal(got.length, 230)
   assert.equal(got[0].seq, 21)
   assert.deepEqual(calls, [20, 120, 220])
+})
+
+test('다시 연결하면 빠진 번호가 시작되는 곳부터 받는다', () => {
+  assert.equal(resumeSeq([]), 0)
+  assert.equal(resumeSeq([m('a', 1), m('b', 2)]), 2)
+  // 끊긴 동안 상대의 3 · 4를 놓치고 내가 5를 보낸 경우
+  assert.equal(resumeSeq([m('a', 1), m('b', 2), m('mine', 5)]), 2)
+  // 처음 조회가 실패한 채 새 메시지만 온 경우
+  assert.equal(resumeSeq([m('live', 7)]), 0)
+})
+
+test('오래전에 건너뛴 번호 때문에 처음부터 다시 받지 않는다', () => {
+  // seq는 저장에 실패하면 영구히 빌 수 있다. 조회는 최대 500개라 너무 앞에서 시작하면 새 메시지에 닿지 못한다
+  const messages = [m('old', 1), ...Array.from({ length: 150 }, (_, i) => m(`m${i}`, i + 10))]
+  assert.equal(resumeSeq(messages), 159)
+})
+
+test('끊긴 동안 내가 보낸 메시지 앞에서 놓친 것을 순서대로 채운다', async () => {
+  const all = [1, 2, 3, 4, 5, 6].map((seq) => m(`m${seq}`, seq))
+  const getMessages = async (channelId, after, limit) => all.filter((x) => x.seq > after).slice(0, limit)
+  const shown = [all[0], all[1], all[4]]
+  const merged = mergeMessages(shown, await fetchAfter(getMessages, 'c1', resumeSeq(shown)))
+  assert.deepEqual(merged.map((x) => x.seq), [1, 2, 3, 4, 5, 6])
 })
 
 import { ackState, hasReacted } from '../src/pages/chat/messages.js'

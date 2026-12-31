@@ -21,6 +21,8 @@ type AuthenticatedSocket = WebSocket & {
   // 이 연결에서 소속이 빠진 조직. 소속 확인 중이던 SUBSCRIBE가 뒤늦게 붙지 않게 한다
   revokedOrgs?: Set<string>;
   tokenExpiryTimer?: ReturnType<typeof setTimeout>;
+  // Redis 복구 뒤 다시 연결시키려고 예약한 종료
+  recoveryTimer?: ReturnType<typeof setTimeout>;
   // 지난 ping 이후 pong이 왔는지
   alive?: boolean;
 };
@@ -28,6 +30,12 @@ type AuthenticatedSocket = WebSocket & {
 // 아무 메시지 없는 연결도 Gateway가 끊지 않도록, 그리고 사라진 브라우저의 연결을
 // 정리하도록 주기적으로 ping을 보낸다. 브라우저는 pong을 자동으로 돌려준다.
 export const PING_INTERVAL_MS = 30_000;
+
+// Redis가 돌아온 뒤 연결을 닫기까지 기다리는 시간. 다른 파드의 Redis 재연결 간격(최대 3초)보다
+// 길어야, 그 파드가 아직 알리지 못한 메시지까지 화면이 다시 조회할 때 들어온다
+export const RECOVERY_DELAY_MS = 5_000;
+// 모두가 한꺼번에 다시 연결하지 않도록 닫는 시각을 흩는 폭
+export const RECOVERY_SPREAD_MS = 5_000;
 
 type ClientMessage = {
   type?: string;
@@ -112,6 +120,8 @@ export class ChatGateway
       (rawMessage: string) => this.handleMemberEvent(rawMessage),
     );
 
+    this.redisService.onRecovered(() => this.reconnectClients());
+
     this.pingTimer = setInterval(() => this.pingClients(), PING_INTERVAL_MS);
 
     this.logger.log('Redis → WebSocket 채팅 전달 준비 완료');
@@ -131,6 +141,22 @@ export class ChatGateway
 
       client.alive = false;
       client.ping();
+    }
+  }
+
+  // Redis가 멈춘 동안의 메시지는 저장됐지만 화면에 전달되지 않았다. 연결을 닫으면 화면이
+  // 다시 연결하며 놓친 메시지를 조회한다(US-07). 놓친 멤버 제거도 다시 구독할 때 걸러진다
+  reconnectClients(): void {
+    this.logger.log(
+      `Redis 복구: WebSocket ${this.clients.size}개를 다시 연결시킵니다`,
+    );
+
+    for (const client of this.clients) {
+      clearTimeout(client.recoveryTimer);
+      client.recoveryTimer = setTimeout(
+        () => client.close(1012, 'Realtime recovered'),
+        RECOVERY_DELAY_MS + Math.random() * RECOVERY_SPREAD_MS,
+      );
     }
   }
 
@@ -252,6 +278,7 @@ export class ChatGateway
     client.once('close', () => {
       clearTimeout(authTimeout);
       clearTimeout(client.tokenExpiryTimer);
+      clearTimeout(client.recoveryTimer);
       client.subscriptions?.clear();
       this.clients.delete(client);
     });

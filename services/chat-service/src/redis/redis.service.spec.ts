@@ -105,4 +105,30 @@ describe('RedisService Keepalive', () => {
     expect(publisher.destroy).toHaveBeenCalledTimes(1);
     expect(subscriber.destroy).toHaveBeenCalledTimes(1);
   });
+
+  describe('구독 복구 알림', () => {
+    const emit = (event: string, value?: unknown) => {
+      for (const [name, handler] of subscriber.on.mock.calls as [string, (v?: unknown) => void][]) {
+        if (name === event) handler(value);
+      }
+    };
+
+    it('처음 연결될 때는 알리지 않고, 끊겼다 돌아올 때마다 한 번 알린다', async () => {
+      const recovered = jest.fn();
+      service.onRecovered(recovered);
+      await service.connect();
+
+      emit('ready');
+      expect(recovered).not.toHaveBeenCalled();
+
+      emit('error', new Error('closed'));
+      emit('error', new Error('refused'));
+      emit('ready');
+      expect(recovered).toHaveBeenCalledTimes(1);
+
+      emit('error', new Error('closed'));
+      emit('ready');
+      expect(recovered).toHaveBeenCalledTimes(2);
+    });
+  });
 });

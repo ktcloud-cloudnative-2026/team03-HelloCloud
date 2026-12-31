@@ -1,7 +1,7 @@
 // chat WebSocket 연결 하나를 관리한다(docs/api/chat.md WebSocket).
 // - 연결되면 로그인 토큰으로 AUTH, 구독 중인 채널을 다시 SUBSCRIBE한다
 // - 끊기면 점점 늘어나는 간격(최대 10초)으로 다시 연결한다. 화면은 SUBSCRIBED를 받을 때마다
-//   마지막 seq 이후를 조회해 놓친 메시지를 채운다(US-07)
+//   빠진 seq부터 조회해 놓친 메시지를 채운다(US-07)
 // - 토큰이 만료되기 1분 전에 새 토큰으로 AUTH를 다시 보내 연결을 이어 간다
 // - 조직에서 내보내지면(Membership revoked) 다시 연결하지 않는다(US-04)
 

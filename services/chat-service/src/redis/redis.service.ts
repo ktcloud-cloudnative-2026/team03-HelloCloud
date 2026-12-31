@@ -14,6 +14,8 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
   private subscriber: RedisClientType | null = null;
   private publisherErrorLogged = false;
   private subscriberErrorLogged = false;
+  private recoveredHandler?: () => void;
+
   async onModuleInit(): Promise<void> {
     await this.connect();
   }
@@ -79,6 +81,7 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
       if (this.subscriberErrorLogged) {
         this.logger.log('Redis Subscriber 연결 복구 성공');
         this.subscriberErrorLogged = false;
+        this.recoveredHandler?.();
       }
     });
 
@@ -94,6 +97,11 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
 
       throw error;
     }
+  }
+
+  // 구독이 끊겼다 다시 붙으면 부른다. 끊긴 동안의 알림은 Redis가 다시 주지 않는다
+  onRecovered(handler: () => void): void {
+    this.recoveredHandler = handler;
   }
 
   async publish(channel: string, message: unknown): Promise<number> {
