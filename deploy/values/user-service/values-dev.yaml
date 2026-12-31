@@ -28,7 +28,5 @@ affinity:
           labelSelector:
             matchLabels:
               app.kubernetes.io/instance: file-service
-istioSidecarInjection: true
-istioInternalMembershipPolicy: true
 serviceAccount:
   create: true
