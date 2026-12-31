@@ -103,7 +103,6 @@ spec:
       labels:
         app.kubernetes.io/name: spring-service
         app.kubernetes.io/instance: calendar-service-canary-pool-test
-        sidecar.istio.io/inject: 'true'
       annotations:
         hellocloud.io/test-revision: "calendar-pool-promotion-01"
     spec:
