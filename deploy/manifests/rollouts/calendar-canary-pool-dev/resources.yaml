@@ -105,7 +105,7 @@ spec:
         app.kubernetes.io/instance: calendar-service-canary-pool-test
         sidecar.istio.io/inject: 'true'
       annotations:
-        hellocloud.io/test-revision: "calendar-pool-promotion-01"
+        hellocloud.io/test-revision: "calendar-pool-rollback-01"
     spec:
       serviceAccountName: calendar-service
       securityContext:
@@ -125,6 +125,8 @@ spec:
             - name: http
               containerPort: 8084
           env:
+            - name: USER_SERVICE_URL
+              value: "http://127.0.0.1:9/"
             # Keep capacity for meeting-service while both revisions are running.
             - name: SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE
               value: "3"
