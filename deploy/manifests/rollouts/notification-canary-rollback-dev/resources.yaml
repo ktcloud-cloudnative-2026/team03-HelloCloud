@@ -129,7 +129,7 @@ spec:
         app.kubernetes.io/instance: notification-service-canary-rollback-test
         sidecar.istio.io/inject: 'true'
       annotations:
-        hellocloud.io/test-revision: "notification-promotion-01"
+        hellocloud.io/test-revision: "notification-rollback-01"
     spec:
       serviceAccountName: notification-service
       securityContext:
@@ -141,6 +141,8 @@ spec:
       containers:
         - name: spring-service
           image: ghcr.io/ktcloud-cloudnative-2026/idcn-notification-service:8f6f662
+          args:
+            - "--organization-service-url=http://127.0.0.1:9/"
           imagePullPolicy: IfNotPresent
           volumeMounts:
             - name: tmp
